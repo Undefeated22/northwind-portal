@@ -1,0 +1,145 @@
+/// ═══════════════════════════════════════════════════════════════════════════
+/// COPY TRADING — providers publish a strategy, followers mirror it.
+///
+/// Risk carries the same weight as return: every performance row stores
+/// drawdown, risk score and consistency next to the headline return, and a
+/// follower may set their own drawdown stop. All ratios are integer basis
+/// points (1 bp = 0.01%) — never a float percentage.
+/// ═══════════════════════════════════════════════════════════════════════════
+
+enum CopyProviderStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+}
+
+enum CopyFollowerStatus {
+  ACTIVE
+  PAUSED
+  STOPPED
+  /// Cut by the follower's own maxDrawdownStopBps, not by a human.
+  STOPPED_BY_DRAWDOWN
+}
+
+enum CopyAllocationMode {
+  FIXED_AMOUNT
+  PROPORTIONAL
+  RISK_SCALED
+}
+
+/// A published strategy: one trading account whose trades others may mirror.
+model CopyProvider {
+  id          String             @id @default(cuid())
+  displayName String
+  slug        String             @unique
+  bio         String?
+  status      CopyProviderStatus @default(DRAFT)
+
+  /// Performance fee charged to followers, in basis points.
+  feeBps             Int    @default(0)
+  minAllocationMinor BigInt @default(0)
+  currency           String @db.Char(3)
+  scale              Int    @default(2)
+
+  /// Null until the provider first goes ACTIVE.
+  startedAt DateTime?
+  /// Materialised count of ACTIVE followers — a cache, not the source of truth.
+  followerCount Int @default(0)
+
+  userId    String         @unique
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accountId String         @unique
+  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  performance ProviderPerformance[]
+  followers   CopyFollower[]
+
+  @@index([status, followerCount])
+  @@index([status, startedAt])
+}
+
+/// One daily snapshot of a provider's return AND risk. Never edited in place.
+/// append-only — written once per provider per day; corrections are new days.
+model ProviderPerformance {
+  id    String   @id @default(cuid())
+  asOf  DateTime
+
+  equityMinor      BigInt
+  floatingPnlMinor BigInt
+  currency         String @db.Char(3)
+  scale            Int    @default(2)
+
+  /// Return for the period, basis points. Signed: a loss is negative.
+  returnBps Int
+  /// Worst peak-to-trough decline to date, basis points. Always >= 0.
+  maxDrawdownBps Int
+  tradeCount     Int @default(0)
+  /// Winning trades over total trades, basis points (10000 = every trade won).
+  winRateBps Int @default(0)
+  /// risk score 0-100, higher is riskier
+  riskScore Int
+  /// How evenly the return was earned, basis points (10000 = perfectly even).
+  consistencyBps Int @default(0)
+
+  providerId String
+  provider   CopyProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@unique([providerId, asOf])
+  @@index([asOf, riskScore])
+  @@index([asOf, returnBps])
+}
+
+/// A subscription: one user's trading account mirroring one provider.
+model CopyFollower {
+  id             String             @id @default(cuid())
+  status         CopyFollowerStatus @default(ACTIVE)
+  allocationMode CopyAllocationMode @default(PROPORTIONAL)
+
+  startedAt DateTime  @default(now())
+  stoppedAt DateTime?
+  /// The follower's own kill switch: unsubscribe once the copied equity falls
+  /// this many basis points from its peak. Null means no automatic stop.
+  maxDrawdownStopBps Int?
+
+  providerId String
+  provider   CopyProvider   @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  userId     String
+  user       User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accountId  String
+  account    TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  allocations CopyAllocation[]
+
+  @@unique([providerId, accountId])
+  @@index([userId, status])
+  @@index([accountId])
+  @@index([providerId, status])
+}
+
+/// Immutable log of every change to how much capital a follower allocates.
+/// append-only — a change is a new row; the current allocation is the latest.
+model CopyAllocation {
+  id         String   @id @default(cuid())
+  amountMinor BigInt
+  currency   String   @db.Char(3)
+  scale      Int      @default(2)
+  appliedAt  DateTime
+  /// Why it changed: "initial", "top-up", "drawdown stop", operator note.
+  reason String
+
+  followerId String
+  follower   CopyFollower @relation(fields: [followerId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@index([followerId, appliedAt])
+}

@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Northwind Markets — client portal
 
-## Getting Started
+A prototype trading / brokerage client portal. **Simulated data only** — no real
+money, market data, or payment infrastructure is connected.
 
-First, run the development server:
+`Northwind Markets` is a deliberately obvious placeholder brand so it cannot ship
+by accident. Swap the values in `config/brand.ts`, not the components.
+
+## Running it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up -d          # Postgres 17 on :5433
+cp .env.example .env
+npm install
+npx prisma migrate deploy
+npx tsx prisma/seed.ts
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with any of these — the password is `demo-portal-2026`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Account | State |
+|---|---|
+| `new@northwind.test` | Unverified — funding is gated |
+| `verified@northwind.test` | Verified and funded, no positions |
+| `trader@northwind.test` | Three accounts, live exposure, 84 orders |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Switching between them means signing in as a different user, so every gate,
+scope and permission is exercised for real.
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run check                 # invariant checks
+npm run build                 # typecheck + production build
+npx eslint .
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`checks/` holds one runnable assertion per invariant that has bitten before —
+money precision at 18 decimals, keyset paging across timestamp ties, quote
+determinism, consent re-prompting on a version bump, and the risk-adjusted
+ranking inverting raw return. Each fails if its specific defect returns.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Where things are
 
-## Deploy on Vercel
+| Path | |
+|---|---|
+| `app/app/` | the portal, never indexed |
+| `app/(auth)/` | sign-in and registration |
+| `lib/auth/dal.ts` | the only way user-scoped data is read |
+| `lib/providers/` | one interface per external system, with mocks |
+| `lib/table/` | the column-type system behind every report |
+| `prisma/schema/` | 71 models, split by domain |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Read `AGENTS.md` before changing anything** — it carries the non-negotiables
+(money as `BigInt` minor units, append-only ledger, server-side gates, no
+functions across the RSC boundary).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Not built
+
+Admin back-office, public marketing site, notification centre. Withdrawal stops
+at asset selection.

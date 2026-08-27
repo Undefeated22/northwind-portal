@@ -1,0 +1,214 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { requireSession } from "@/lib/auth/dal";
+import type { TableQuery, TableResult } from "@/lib/table/types";
+import type { TransactionRow, OrderRow, PositionRow, LeverageRow } from "./definitions";
+
+/**
+ * Server-side sort, filter and paging from row one.
+ *
+ * Every query is scoped by `session.userId` at the data layer, so a report can
+ * never surface another client's rows regardless of what is in the URL.
+ */
+
+type Where = Record<string, unknown>;
+
+/** Date range applied to whichever column that report treats as its timeline. */
+function dateWhere(field: string, q: TableQuery): Where {
+  if (!q.from && !q.to) return {};
+  const gte = q.from ? new Date(q.from) : undefined;
+  // `to` is inclusive of the whole day the user picked.
+  const lt = q.to ? new Date(new Date(q.to).getTime() + 86_400_000) : undefined;
+  return { [field]: { ...(gte && { gte }), ...(lt && { lt }) } };
+}
+
+function enumWhere(q: TableQuery, map: Record<string, string>): Where {
+  const where: Where = {};
+  for (const [key, values] of Object.entries(q.filters)) {
+    const field = map[key];
+    if (field && values.length) where[field] = { in: values };
+  }
+  return where;
+}
+
+function orderBy(q: TableQuery, map: Record<string, string>, fallback: string) {
+  const field = (q.sort && map[q.sort]) || fallback;
+  return { [field]: q.dir };
+}
+
+// ── transactions ──────────────────────────────────────────────────────────
+const TX_SORT = { reference: "reference", kind: "kind", status: "status", createdAt: "createdAt" };
+const TX_FILTER = { kind: "kind", status: "status" };
+
+export async function getTransactions(q: TableQuery): Promise<TableResult<TransactionRow>> {
+  const { userId } = await requireSession();
+  const scope = { userId };
+  const where = {
+    ...scope,
+    ...dateWhere("createdAt", q),
+    ...enumWhere(q, TX_FILTER),
+    ...(q.search ? { reference: { contains: q.search, mode: "insensitive" as const } } : {}),
+  };
+
+  const [rows, total, unfilteredTotal] = await Promise.all([
+    db.transaction.findMany({
+      where,
+      orderBy: orderBy(q, TX_SORT, "createdAt"),
+      skip: (q.page - 1) * q.size,
+      take: q.size,
+      select: {
+        id: true, reference: true, kind: true, status: true, createdAt: true,
+        legs: { select: { amountMinor: true, account: { select: { number: true } } } },
+      },
+    }),
+    db.transaction.count({ where }),
+    db.transaction.count({ where: scope }),
+  ]);
+
+  return {
+    rows: rows.map((t) => ({
+      id: t.id,
+      reference: t.reference,
+      kind: t.kind,
+      status: t.status,
+      createdAt: t.createdAt,
+      // The transaction's amount is the sum of its legs — it has no column of its own.
+      amountMinor: t.legs.reduce((n, e) => n + e.amountMinor, 0n),
+      accountNumber: t.legs[0]?.account.number ?? null,
+    })),
+    total,
+    unfilteredTotal,
+  };
+}
+
+// ── orders ────────────────────────────────────────────────────────────────
+const ORDER_SORT = { symbol: "instrumentId", side: "side", type: "type", status: "status", volume: "requestedVolumeMinor", placedAt: "placedAt", closedAt: "closedAt" };
+const ORDER_FILTER = { side: "side", type: "type", status: "status" };
+
+export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
+  const { userId } = await requireSession();
+  const scope = { account: { userId } };
+  const where = {
+    ...scope,
+    ...dateWhere("placedAt", q),
+    ...enumWhere(q, ORDER_FILTER),
+    ...(q.search ? { instrument: { symbol: { contains: q.search.toUpperCase() } } } : {}),
+  };
+
+  const [rows, total, unfilteredTotal] = await Promise.all([
+    db.order.findMany({
+      where,
+      orderBy: orderBy(q, ORDER_SORT, "placedAt"),
+      skip: (q.page - 1) * q.size,
+      take: q.size,
+      select: {
+        id: true, side: true, type: true, status: true,
+        requestedVolumeMinor: true, filledVolumeMinor: true, limitPriceMinor: true,
+        placedAt: true, closedAt: true,
+        instrument: { select: { symbol: true, priceScale: true } },
+        account: { select: { number: true } },
+      },
+    }),
+    db.order.count({ where }),
+    db.order.count({ where: scope }),
+  ]);
+
+  return {
+    rows: rows.map((o) => ({
+      id: o.id, symbol: o.instrument.symbol, side: o.side, type: o.type, status: o.status,
+      requestedVolumeMinor: o.requestedVolumeMinor, filledVolumeMinor: o.filledVolumeMinor,
+      limitPriceMinor: o.limitPriceMinor, priceScale: o.instrument.priceScale,
+      placedAt: o.placedAt, closedAt: o.closedAt, accountNumber: o.account.number,
+    })),
+    total,
+    unfilteredTotal,
+  };
+}
+
+// ── positions ─────────────────────────────────────────────────────────────
+const POS_SORT = { symbol: "instrumentId", volume: "netVolumeMinor", pnl: "unrealisedPnlMinor", margin: "marginMinor", openedAt: "openedAt" };
+
+export async function getPositions(q: TableQuery): Promise<TableResult<PositionRow>> {
+  const { userId } = await requireSession();
+  // Open positions only — a closed position is history, and history is Orders.
+  const scope = { account: { userId }, closedAt: null };
+  const where = {
+    ...scope,
+    ...dateWhere("openedAt", q),
+    ...(q.search ? { instrument: { symbol: { contains: q.search.toUpperCase() } } } : {}),
+  };
+
+  const [rows, total, unfilteredTotal] = await Promise.all([
+    db.position.findMany({
+      where,
+      orderBy: orderBy(q, POS_SORT, "openedAt"),
+      skip: (q.page - 1) * q.size,
+      take: q.size,
+      select: {
+        id: true, netVolumeMinor: true, averagePriceMinor: true,
+        unrealisedPnlMinor: true, marginMinor: true, openedAt: true,
+        instrument: { select: { symbol: true, priceScale: true } },
+        account: { select: { number: true } },
+      },
+    }),
+    db.position.count({ where }),
+    db.position.count({ where: scope }),
+  ]);
+
+  return {
+    rows: rows.map((p) => ({
+      id: p.id, symbol: p.instrument.symbol, netVolumeMinor: p.netVolumeMinor,
+      averagePriceMinor: p.averagePriceMinor, priceScale: p.instrument.priceScale,
+      unrealisedPnlMinor: p.unrealisedPnlMinor, marginMinor: p.marginMinor,
+      openedAt: p.openedAt, accountNumber: p.account.number,
+    })),
+    total,
+    unfilteredTotal,
+  };
+}
+
+// ── leverage requests ─────────────────────────────────────────────────────
+const LEV_SORT = { status: "status", submittedAt: "submittedAt", processedAt: "processedAt" };
+const LEV_FILTER = { status: "status" };
+
+export async function getLeverageRequests(q: TableQuery): Promise<TableResult<LeverageRow>> {
+  const { userId } = await requireSession();
+  const scope = { userId };
+  const where = { ...scope, ...dateWhere("submittedAt", q), ...enumWhere(q, LEV_FILTER) };
+
+  const [rows, total, unfilteredTotal] = await Promise.all([
+    db.leverageRequest.findMany({
+      where,
+      orderBy: orderBy(q, LEV_SORT, "submittedAt"),
+      skip: (q.page - 1) * q.size,
+      take: q.size,
+      select: {
+        id: true, status: true, originalLeverage: true, requestedLeverage: true,
+        submittedAt: true, processedAt: true, reason: true,
+        account: { select: { number: true } },
+      },
+    }),
+    db.leverageRequest.count({ where }),
+    db.leverageRequest.count({ where: scope }),
+  ]);
+
+  return {
+    rows: rows.map((l) => ({
+      id: l.id, status: l.status, originalLeverage: l.originalLeverage,
+      requestedLeverage: l.requestedLeverage, submittedAt: l.submittedAt,
+      processedAt: l.processedAt, reason: l.reason, accountNumber: l.account.number,
+    })),
+    total,
+    unfilteredTotal,
+  };
+}
+
+/** For CSV export: the same query, without the page window. */
+export const REPORTS = {
+  transactions: getTransactions,
+  orders: getOrders,
+  positions: getPositions,
+  leverage: getLeverageRequests,
+} as const;
+
+export type ReportKey = keyof typeof REPORTS;

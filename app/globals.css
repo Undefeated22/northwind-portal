@@ -1,26 +1,225 @@
 @import "tailwindcss";
 
+/* Font family names supplied by the self-hosted @fontsource packages
+   imported in app/layout.tsx. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-archivo:    "Archivo Variable";
+  --font-plex-sans:  "IBM Plex Sans";
+  --font-plex-mono:  "IBM Plex Mono";
 }
 
+/* Helix — dark variant driven by next-themes `class` strategy */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ─────────────────────────────────────────────────────────────
+   Helix tokens · light
+   Neutrals are biased cool toward the accent hue, never pure grey.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --canvas:      #F7F8FA;
+  --surface:     #FFFFFF;
+  --raised:      #FFFFFF;
+  --sunken:      #EFF1F5;
+
+  --ink:         #0C1017;
+  --ink-2:       #3A4353;
+  --ink-3:       #69738A;
+  --ink-4:       #98A1B3;
+
+  --line:        #E1E5EC;
+  --line-2:      #CDD3DE;
+
+  --accent:      #2F62E8;
+  --accent-fg:   #FFFFFF;
+  --accent-soft: #EAF0FE;
+  --accent-line: #B9CCFA;
+
+  --pos:         #008F63;
+  --pos-soft:    #E4F5EE;
+  --neg:         #CE2C34;
+  --neg-soft:    #FCEAEB;
+  --warn:        #A96A00;
+  --warn-soft:   #FBF0DC;
+  --demo:        #0E7C8C;
+  --demo-soft:   #E1F2F4;
+
+  /* Categorical series — fixed order, assigned by entity, never cycled.
+     Validated: lightness band, chroma floor, CVD separation, contrast.
+     Status colours (pos/neg/warn) are reserved and never used as a series. */
+  --cat-1: #8B45D0;
+  --cat-2: #08919B;
+  --cat-3: #6E8B12;
+  --cat-4: #2F62E8;
+  --cat-5: #C4327E;
+
+  --shadow-1: 0 1px 2px rgb(12 16 23 / .06);
+  --shadow-2: 0 4px 16px -4px rgb(12 16 23 / .10), 0 1px 2px rgb(12 16 23 / .05);
+  --shadow-3: 0 18px 48px -12px rgb(12 16 23 / .18), 0 2px 6px rgb(12 16 23 / .06);
+
+  /* density — flipped by [data-density="compact"] */
+  --row-h: 44px;
+  --cell-py: 10px;
+  --control-h: 36px;
+
+  color-scheme: light;
+}
+
+.dark {
+  --canvas:      #090B10;
+  --surface:     #10131A;
+  --raised:      #171B24;
+  --sunken:      #0C0F15;
+
+  --ink:         #EEF1F6;
+  --ink-2:       #B4BCCC;
+  --ink-3:       #7F8899;
+  --ink-4:       #5A6373;
+
+  --line:        #222835;
+  --line-2:      #2F3644;
+
+  --accent:      #6C97FF;
+  --accent-fg:   #06090F;
+  --accent-soft: #141C2E;
+  --accent-line: #2B3B5E;
+
+  --pos:         #2FCF9B;
+  --pos-soft:    #0E2119;
+  --neg:         #FF6B70;
+  --neg-soft:    #251315;
+  --warn:        #E5A845;
+  --warn-soft:   #231A0C;
+  --demo:        #4FC7D8;
+  --demo-soft:   #0C1F23;
+
+  /* dark steps are selected against the dark surface, not flipped */
+  --cat-1: #9564CD;
+  --cat-2: #00929C;
+  --cat-3: #708D0F;
+  --cat-4: #4F7ADF;
+  --cat-5: #C55088;
+
+  /* dark elevation is a lighter surface, not a heavier shadow */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .5);
+  --shadow-2: 0 8px 28px -8px rgb(0 0 0 / .7), 0 1px 2px rgb(0 0 0 / .4);
+  --shadow-3: 0 24px 60px -16px rgb(0 0 0 / .8), 0 2px 8px rgb(0 0 0 / .5);
+
+  color-scheme: dark;
+}
+
+[data-density="compact"] {
+  --row-h: 34px;
+  --cell-py: 5px;
+  --control-h: 30px;
+}
+
+/* ─── expose tokens as Tailwind utilities ─────────────────── */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas:      var(--canvas);
+  --color-surface:     var(--surface);
+  --color-raised:      var(--raised);
+  --color-sunken:      var(--sunken);
+
+  --color-ink:         var(--ink);
+  --color-ink-2:       var(--ink-2);
+  --color-ink-3:       var(--ink-3);
+  --color-ink-4:       var(--ink-4);
+
+  --color-line:        var(--line);
+  --color-line-2:      var(--line-2);
+
+  --color-accent:      var(--accent);
+  --color-accent-fg:   var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+
+  --color-pos:         var(--pos);
+  --color-pos-soft:    var(--pos-soft);
+  --color-neg:         var(--neg);
+  --color-neg-soft:    var(--neg-soft);
+  --color-warn:        var(--warn);
+  --color-warn-soft:   var(--warn-soft);
+  --color-demo:        var(--demo);
+  --color-demo-soft:   var(--demo-soft);
+
+  --color-cat-1: var(--cat-1);
+  --color-cat-2: var(--cat-2);
+  --color-cat-3: var(--cat-3);
+  --color-cat-4: var(--cat-4);
+  --color-cat-5: var(--cat-5);
+
+  --font-sans:    var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  --font-mono:    var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-control: 6px;
+  --radius-card:    10px;
+  --radius-overlay: 14px;
+
+  --shadow-e1: var(--shadow-1);
+  --shadow-e2: var(--shadow-2);
+  --shadow-e3: var(--shadow-3);
+
+  --ease-helix: cubic-bezier(0.2, 0, 0, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ─── base ────────────────────────────────────────────────── */
+@layer base {
+  * { border-color: var(--line); }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
+
+  h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; }
+
+  /* Financial figures always line up. */
+  .tnum, table, input[type="number"] { font-variant-numeric: tabular-nums; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-2);
+    border-radius: 999px;
+    border: 3px solid var(--canvas);
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-4); }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* uppercase micro-label used across tiles, table heads and panel headers */
+  .label {
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .hairline { box-shadow: inset 0 0 0 1px var(--line); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

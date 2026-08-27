@@ -7,3 +7,193 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Northwind Portal (codename Helix)
+
+Prototype trading/brokerage client portal. **Simulated data only** — no real money,
+market data, or payment infrastructure is connected.
+
+## Build decisions (settled 2026-08-26, do not re-litigate)
+- **Crypto-only funding rails** — USDT / USDC / BTC / ETH. No card, bank wire, or
+  regional instant-pay rails.
+- **Real Postgres from phase 02** via Prisma. Everything else sits behind provider
+  interfaces with mock implementations.
+- **Breadth and depth together** — every route exists and is navigable; Overview
+  and Funding are built for real on top of that.
+
+## Non-negotiables
+- **Money is `BigInt` minor units + currency + scale.** Never a float, never a
+  `Decimal` in the UI layer. See `lib/format.ts`.
+- **The ledger is append-only.** Balances are derived, never mutated in place.
+- **KYC gates are server guards.** The UI gate is a consequence of the guard, never
+  a substitute. A gated route does not render the catalogue behind it.
+- **Never store or proxy raw platform passwords.** Sessions are brokered server-side.
+- **Never fabricate** a licence, regulator, registration number, real balance, real
+  deposit address, or guaranteed return. Simulated data carries the `demo` badge
+  tone in the UI, not just a footnote.
+
+## Design system
+- Tokens live in `app/globals.css`. Dark mode is the `.dark` class (next-themes).
+  Never declare a colour only inside a `.dark` block — define it on `:root` first.
+- **Categorical chart colours are validated, not chosen by eye.** Fixed order:
+  violet → teal → olive → blue → magenta (`--cat-1`…`--cat-5`), with separate
+  light and dark steps. Re-run the dataviz palette validator before changing them.
+- Status colours (`pos` / `neg` / `warn`) are reserved and never used as a series.
+- P&L direction is never colour-alone — always a glyph plus an explicit sign.
+- Fonts are self-hosted via `@fontsource*`. Do not switch to `next/font/google`;
+  it adds a third-party request per pageview and fails in offline environments.
+- `--row-h` / `--control-h` are driven by `[data-density]`. Tables and controls
+  must derive from them rather than hard-coding heights.
+
+## Invariants learned the hard way (phase 02 review)
+- **Never author money as a float, not even in a config table.** Rail fees and
+  limits are exact minor-unit `bigint` at the asset's TRUE on-chain scale
+  (`Asset.decimals`: USDT/USDC 6, BTC 8, ETH 18). `Asset.precision` is display
+  rounding and is a *different number*. `tsconfig` targets ES2022 so bigint
+  literals are legal — do not lower it.
+- **Append-only means the FK is `Restrict` or `SetNull`, never `Cascade`.** A
+  cascade silently deletes audit, ledger and compliance history as a side effect
+  of deleting a parent. Erasure must be an explicit anonymisation routine.
+- **A ledger leg carries a composite FK** on `(accountId, currency, scale)`, so
+  the database itself rejects a leg denominated in something the account cannot
+  hold. Same on Deposit and Withdrawal.
+- **`MovementStatus` has `REVERSED`.** FAILED/CANCELLED both mean "never
+  credited"; a reorg or clawback is not that, and saying so misstates a statement.
+- **Mock providers use a fixed epoch, never `Date.now()`,** and sample any price
+  walk at a quantised minute. An ambient clock guarantees hydration mismatches.
+- **Never combine iframe `allow-scripts` with `allow-same-origin`** for vendor
+  content — the framed document can then strip its own sandbox.
+
+## Provider layer contract (phase 02 review)
+- **One shared module per cross-cutting concern**, in `lib/providers/`:
+  `simulated.ts` (the `isSimulated` marker - one key, all seven providers),
+  `secret-ref.ts` (the ONLY credential shape; `sref_` handles, never a secret),
+  `errors.ts` (`ProviderError` with a per-provider code union - never a bare
+  `Error`, a caller must be able to branch), `paging.ts` (opaque composite
+  `(at, id)` cursors - a timestamp-only cursor silently drops ties forever).
+- **Every user-scoped method takes a `Principal` first.** Addressing by resource
+  id alone leaves a real implementation nothing to authorise against, which is
+  the shape that produces IDOR.
+- **Reads are pure and return frozen copies.** A read that advances state breaks
+  under StrictMode double-invoke, SSR-then-client, and concurrent pollers.
+- **Mocks use a fixed epoch and are seeded.** No `Date.now()`, no `Math.random()`.
+- **A list that can grow returns a `Page`, never a silently-truncated array.**
+- **Untrusted input is PARSED (zod), never cast.** Signature comparison is
+  length-independent, in the mock too - the demo is what gets copied.
+
+## Auth and data access (phase 03)
+- **`lib/auth/dal.ts` is the only way user-scoped data is read.** Every function
+  starts by establishing who is asking. Wrapped in React `cache()` so a layout, a
+  page and three components asking in one request produce one query.
+- **`proxy.ts` is an OPTIMISTIC check only** — it sees whether a cookie exists,
+  nothing more. The Next docs are explicit that proxy must not do session
+  management. Real authorization is `requireUser()` / `requireFundingEligible()`,
+  server-side, on every protected read.
+- **The gate does not render the catalogue.** A gated funding page never fetches
+  the asset list, so it is absent from the HTML payload, not merely hidden.
+- **Never return a Prisma row to a component.** Return a DTO with an explicit
+  column list — `User` carries `passwordHash`.
+- **Account ids from a URL are never trusted.** Reads are `findFirst` scoped by
+  `userId`; a foreign id is a 404, not a 403 (no existence oracle).
+- **Sessions are DB-backed and revocable.** The cookie holds a random token; the
+  row holds only its SHA-256. Sign-out revokes rather than deletes.
+- **Password hashing is scrypt from node:crypto** (OWASP N=2^16, r=8, p=2), not a
+  dependency. Sign-in MUST stay rate limited — each attempt is ~64 MB of work.
+- **Auth failures are indistinguishable.** Unknown email burns equivalent scrypt
+  work and returns the same message; registration never says "email taken".
+
+## The table system (phase 04)
+- **A report is a column list plus a query function.** No per-report table,
+  toolbar, pager, exporter, empty state or cell renderer — that is why the
+  reference's four reports each behaved differently.
+- **A column declares its TYPE and everything derives from it**: alignment,
+  formatting, sort comparator, filter control and CSV serialisation. Add a new
+  type in `lib/table/render.tsx`, once.
+- **Table state lives in the URL.** A filtered, sorted, paged view is a link
+  support can reproduce. Filters render as removable chips ABOVE the rows, never
+  inside the header row where scrolling hides them.
+- **Sort, filter and page are server-side from row one**, and every query is
+  scoped by `session.userId` at the data layer.
+- **`ColumnMeta` (via `toColumnMeta`) is what crosses to client components.**
+  `get` is a function and cannot be serialised — passing a full `ColumnDef` to a
+  client component is a runtime error.
+- **Empty states distinguish "no matches" from "no records"**: the filtered one
+  names the true total and offers to clear.
+- **Export runs the same query as the screen** — same filters, same sort, same
+  visible columns, capped at 10k rows with the truncation stated in a header.
+- **The same config renders as cards under 768px** via `mobileRole`.
+
+## Client-state rules (learned from lint + review)
+- **Never `setState` inside an effect to read `localStorage`.** Use
+  `lib/use-persistent-state.ts` (`useSyncExternalStore`), which has an SSR
+  snapshot so there is no hydration mismatch and no extra render pass.
+- **Never mutate a variable inside a render callback.** Precompute with a loop.
+  React may re-run a render, and a half-advanced accumulator draws wrong output.
+- **Theme-dependent icons are CSS (`hidden dark:block`), not a `mounted` flag.**
+- **Do not force UI state on navigation.** Re-opening a nav group the user
+  collapsed overrides what they asked for.
+- **`KycStep.status` is the ONLY source of completion.** Do not re-derive it by
+  validating payloads on the client — a step the database calls COMPLETE with a
+  missing or older payload then reads as incomplete and sends the applicant back
+  over ground they already covered.
+
+## Third-party tools (phase 05)
+- **Every vendor tool renders inside `ProviderFrame`.** Our tabs, our header, our
+  theme, our error state — the reference embedded four raw iframes, one of them
+  dark inside a light page, and read as four different websites.
+- **Consent resolves BEFORE any child renders.** An ungranted service produces no
+  content in the HTML payload at all, not merely hidden content. The reference
+  showed a modal over a frame that was already mounting.
+- **Consent is per user, per integration, per TERMS VERSION.** Bumping
+  `currentTermsVersion` re-prompts everyone automatically — there is no boolean
+  to remember to reset. Version, timestamp, IP and user agent are recorded.
+- **The table is append-only.** A revocation is a new row and is never
+  overwritten by a later re-grant.
+- **The vendor and what it receives stay visible while the tool is in use**, not
+  only at the moment consent was given.
+- **`VENDOR_SANDBOX` omits `allow-same-origin`** — with `allow-scripts` it lets
+  the framed document reach the parent and strip its own sandbox.
+- **No tool screen ever collects a platform password.** HUBx has no password
+  field by design; sessions are brokered server-side from a `SecretRef`.
+
+## Copy trading (phase 05)
+- **Return is never shown without its drawdown**, in the same size and weight.
+  The reference put a large green return beside a small grey 99% drawdown, so
+  the strategy that nearly went to zero read as the best on the page.
+- **The default sort is risk-adjusted quality, not return.** Sorting by raw
+  return is allowed but says so in a banner — ranking a marketplace on return
+  alone puts the most dangerous strategy at the top.
+- **A drawdown over 30% produces a sentence**, not just a number, and it renders
+  ABOVE the performance figures on the detail page.
+- **Sparklines across a grid share one y-domain**, or every card looks equally
+  dramatic regardless of what actually happened.
+
+## Never pass a function across the RSC boundary
+This has now bitten twice — `ColumnDef.get` into `TableToolbar`, and
+`valueFormat`/`dateFormat` into `AreaChart`. It is a RUNTIME error, not a type
+error, so typecheck and build both pass and the page 500s. Client components take
+serialisable DESCRIPTORS: `ColumnMeta` for tables, `ValueFormat` for charts.
+
+## Engagement surfaces (phase 06)
+- **Rewards shows a points LEDGER**, and the balance is the sum of it. The
+  reference's rewards page was a category picker with no balance, no history and
+  no expiry. A reward you cannot afford says how many points short you are.
+- **The countdown has real states** — upcoming / live / ending-soon / ended. The
+  reference's had none and rendered 00:00:00:00 after the competition finished.
+  It also seeds from the start time so SSR and hydration agree.
+- **The leaderboard highlights the signed-in user.** The reference made you scan
+  a list of strangers for your own name.
+- **Downloads state version, size, release date, changelog, requirements and
+  checksum.** The reference answered none of those.
+- **Opening a LIVE account is gated server-side**, not by a disabled radio.
+  Demo accounts are funded through the ledger so the balance stays derived.
+- **Raising leverage states what it costs** in distance-to-stop-out terms.
+
+## Conventions
+- `lib/nav.ts` is the single source of truth for the side rail, command palette and
+  mobile sheet. Add a route there, in one place.
+- Never nest `<Button>` around `<Link>` — use `LinkButton`.
+- Empty states distinguish *no records* from *no matches* and always offer a next step.
+
+## Running it
+`npm run dev` (port 3200 via the parent project's `.claude/launch.json`).

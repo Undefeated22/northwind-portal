@@ -1,0 +1,206 @@
+import Link from "next/link";
+import {
+  Briefcase, ArrowDownToLine, PlusCircle, Trophy, ArrowRight, Receipt,
+  ArrowUpFromLine, ArrowLeftRight, ShieldCheck, Gift, CandlestickChart,
+} from "lucide-react";
+import { requireUser, getPortfolio, getKycCase, getRecentActivity } from "@/lib/auth/dal";
+import { PageHeader, Section } from "@/components/ui/page";
+import { StatTile, DeltaValue } from "@/components/data/figures";
+import { AllocationDonut } from "@/components/data/donut";
+import { AccountCard } from "./account-card";
+import { VerificationCard } from "./verification-status";
+import { EmptyState } from "@/components/ui/states";
+import { LinkButton } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { formatAmount, formatRelative } from "@/lib/format";
+import { ALLOCATION } from "@/lib/demo/data";
+
+const m = (minor: bigint, scale = 2) => formatAmount({ minor, currency: "USD", scale });
+const major = (minor: bigint, scale = 2) => Number(minor) / 10 ** scale;
+
+const ACTIVITY_ICON: Record<string, typeof Receipt> = {
+  DEPOSIT: ArrowDownToLine,
+  WITHDRAWAL: ArrowUpFromLine,
+  INTERNAL_TRANSFER: ArrowLeftRight,
+  TRADING: CandlestickChart,
+  FUNDING: ArrowDownToLine,
+  SECURITY: ShieldCheck,
+  SYSTEM: ShieldCheck,
+  REWARD: Gift,
+  PROMOTION: Gift,
+  COMPETITION: Trophy,
+};
+
+export async function Dashboard() {
+  // Four reads, all memoised by the DAL, all scoped to the signed-in user.
+  const [user, portfolio, kyc, activity] = await Promise.all([
+    requireUser(),
+    getPortfolio(),
+    getKycCase(),
+    getRecentActivity(5),
+  ]);
+
+  const { accounts, totals } = portfolio;
+  const hasAccounts = accounts.length > 0;
+  const dayPnl = major(totals.floatingMinor);
+
+  return (
+    <div className="flex flex-col gap-7">
+      <PageHeader
+        title={`Good afternoon, ${user.name.split(" ")[0]}`}
+        description={
+          hasAccounts
+            ? `${totals.accountCount} ${totals.accountCount === 1 ? "account" : "accounts"} · ${totals.openPositions} open ${totals.openPositions === 1 ? "position" : "positions"}`
+            : "Let's get your first trading account open."
+        }
+        actions={
+          <>
+            <LinkButton href="/app/funding/deposit" variant="secondary" size="md">
+              <ArrowDownToLine aria-hidden /> Deposit
+            </LinkButton>
+            <LinkButton href="/app/accounts/new" variant="primary" size="md">
+              <PlusCircle aria-hidden /> Open account
+            </LinkButton>
+          </>
+        }
+      />
+
+      {/* Money first — the question every user opens the portal to answer. */}
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <StatTile label="Total equity" value={m(totals.equityMinor)} unit="USD" delta={dayPnl} deltaKind="money" caption="floating" emphasis />
+        <StatTile label="Balance" value={m(totals.balanceMinor)} unit="USD" caption="settled funds" />
+        <StatTile label="Free margin" value={m(totals.freeMarginMinor)} unit="USD" caption={`${m(totals.usedMarginMinor)} in use`} />
+        <StatTile
+          label="Floating P&L"
+          value={m(totals.floatingMinor < 0n ? -totals.floatingMinor : totals.floatingMinor)}
+          unit="USD"
+          delta={totals.equityMinor ? (Number(totals.floatingMinor) / Number(totals.equityMinor)) * 100 : 0}
+          caption="of equity"
+        />
+        <StatTile label="Lifetime P&L" value={m(totals.totalPnlMinor)} unit="USD" caption="realised + floating" />
+        <StatTile label="Accounts" value={String(totals.accountCount)} caption={`${totals.openPositions} open positions`} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        <div className="flex flex-col gap-4">
+          <Section
+            title={hasAccounts ? "Trading accounts" : undefined}
+            actions={hasAccounts ? <LinkButton href="/app/accounts" variant="quiet" size="sm">View all <ArrowRight aria-hidden /></LinkButton> : undefined}
+          >
+            {hasAccounts ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {accounts.map((a) => <AccountCard key={a.id} account={a} />)}
+              </div>
+            ) : (
+              <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+                <EmptyState
+                  icon={Briefcase}
+                  title="Your trading workspace is ready"
+                  description="Open your first account to fund it, explore the markets and start building a track record. It takes about five minutes."
+                  action={<LinkButton href="/app/accounts/new" variant="primary" size="lg">Open a live account</LinkButton>}
+                  secondary={<LinkButton href="/app/accounts/new?type=demo" variant="secondary" size="lg">Try a demo account</LinkButton>}
+                />
+              </div>
+            )}
+          </Section>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {kyc && user.kycStatus !== "approved" && (
+            <VerificationCard
+              kycStatus={user.kycStatus}
+              steps={kyc.steps}
+              done={kyc.done}
+              total={kyc.total}
+              next={kyc.next}
+            />
+          )}
+
+          {totals.openPositions > 0 && (
+            <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+              <div className="px-4 py-3 border-b border-line">
+                <h2 className="text-[14px] font-semibold text-ink">Exposure by asset class</h2>
+                <p className="text-[12.5px] text-ink-3 mt-0.5">Share of used margin</p>
+              </div>
+              <div className="p-4">
+                <AllocationDonut data={ALLOCATION} />
+              </div>
+            </div>
+          )}
+
+          <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
+              <h2 className="text-[14px] font-semibold text-ink">Recent activity</h2>
+              <Link href="/app/reports/transactions" className="text-[12.5px] text-accent hover:underline underline-offset-4">
+                All transactions
+              </Link>
+            </div>
+            {activity.transactions.length || activity.notifications.length ? (
+              <ul className="divide-y divide-line">
+                {activity.transactions.map((t) => {
+                  const Icon = ACTIVITY_ICON[t.kind] ?? Receipt;
+                  return (
+                    <li key={t.id} className="flex items-start gap-3 px-4 py-2.5">
+                      <span className="grid place-items-center size-7 rounded-[7px] bg-sunken text-ink-3 shrink-0 mt-0.5">
+                        <Icon className="size-3.5" aria-hidden />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] text-ink leading-snug capitalize">
+                          {t.kind.toLowerCase().replace(/_/g, " ")}
+                        </p>
+                        <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
+                          {t.reference} · {formatRelative(t.createdAt)}
+                        </p>
+                      </div>
+                      {t.status !== "COMPLETED" && (
+                        <Badge tone={t.status === "PENDING" ? "warning" : "neutral"}>{t.status.toLowerCase()}</Badge>
+                      )}
+                    </li>
+                  );
+                })}
+                {activity.notifications.slice(0, 3).map((n) => {
+                  const Icon = ACTIVITY_ICON[n.channel] ?? Receipt;
+                  return (
+                    <li key={n.id} className="flex items-start gap-3 px-4 py-2.5">
+                      <span className="grid place-items-center size-7 rounded-[7px] bg-sunken text-ink-3 shrink-0 mt-0.5">
+                        <Icon className="size-3.5" aria-hidden />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] text-ink leading-snug">{n.title}</p>
+                        <p className="text-[11.5px] text-ink-3">{n.body} · {formatRelative(n.createdAt)}</p>
+                      </div>
+                      {!n.readAt && <span className="size-1.5 rounded-full bg-accent mt-2 shrink-0" aria-hidden />}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState icon={Receipt} title="No activity yet" description="Deposits, trades and rewards will appear here." />
+            )}
+          </div>
+
+          <Link
+            href="/app/competitions"
+            className="group relative overflow-hidden rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex items-start gap-3 hover:border-accent-line transition-colors"
+          >
+            <span className="grid place-items-center size-9 rounded-[9px] bg-accent-soft text-accent shrink-0">
+              <Trophy className="size-4.5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="text-[13.5px] font-semibold text-ink">Autumn Trading Cup</span>
+                <Badge tone="accent">Live</Badge>
+              </span>
+              <span className="block text-[12.5px] text-ink-3 mt-0.5">
+                Simulated prize pool · ends in 12 days. Ranked on risk-adjusted return.
+              </span>
+            </span>
+            <ArrowRight className="size-4 text-ink-4 shrink-0 mt-1 group-hover:text-accent transition-colors" aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export { DeltaValue };

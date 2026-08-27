@@ -1,0 +1,183 @@
+/// ═══════════════════════════════════════════════════════════════════════════
+/// CORE — the two hub models plus shared enums.
+///
+/// CONVENTIONS (every domain file must follow these):
+///   • ids            `String @id @default(cuid())`
+///   • money          `*Minor BigInt` + `currency String @db.Char(3)` + `scale Int @default(2)`
+///                    NEVER Float/Decimal. A signed minor-unit integer is the only
+///                    representation of an amount anywhere in this schema.
+///   • timestamps     `createdAt DateTime @default(now())` and, where a row is
+///                    mutable, `updatedAt DateTime @updatedAt`
+///   • immutability   Append-only tables (LedgerEntry, AuditLog, SecurityEvent,
+///                    Quote, Candle) carry NO `updatedAt` and are never updated.
+///   • deletion       No soft-delete columns. Lifecycle lives in a status enum.
+///   • indexes        Every FK is indexed, plus the real query paths
+///                    (`@@index([accountId, createdAt])` style).
+///   • back-refs      User and TradingAccount below already declare the opposite
+///                    side of every relation. Domain files MUST match those field
+///                    names exactly or the schema will not validate.
+/// ═══════════════════════════════════════════════════════════════════════════
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum AccountKind {
+  LIVE
+  DEMO
+}
+
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  RESTRICTED
+  ARCHIVED
+}
+
+/// Settlement state shared by every money movement.
+///
+/// REVERSED exists because FAILED and CANCELLED both read as "never credited",
+/// which is false after a chain reorg, a chargeback or a clawback — and a
+/// statement that says "never credited" about money the client saw is a
+/// misstatement, not a rounding error. A reversal is always a NEW compensating
+/// entry; the original row keeps its history and points at it via `reversalOfId`.
+///
+/// BROADCAST / AWAITING_CONFIRMATION split what PROCESSING used to conflate:
+/// "sitting in the approval queue" versus "already left custody, on-chain".
+/// An operator has to be able to tell those apart.
+enum MovementStatus {
+  DRAFT
+  PENDING
+  IN_REVIEW
+  PROCESSING
+  BROADCAST
+  AWAITING_CONFIRMATION
+  COMPLETED
+  REVERSED
+  REJECTED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  /// Argon2id hash. A raw password is never stored, logged or proxied.
+  passwordHash String?
+  status    UserStatus @default(PENDING)
+  locale    String     @default("en")
+  timezone  String     @default("UTC")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  // ── identity & access ────────────────────────────────────────────────
+  profile        Profile?
+  addresses      Address[]
+  sessions       Session[]
+  twoFactor      TwoFactorMethod[]
+  trustedDevices TrustedDevice[]
+  securityEvents SecurityEvent[]
+  roles          UserRole[]
+  adminUser      AdminUser?
+  verificationTokens VerificationToken[]
+  recoveryCodes  RecoveryCode[]
+  legalAcceptances LegalAcceptance[]
+
+  // ── verification ─────────────────────────────────────────────────────
+  /// Many, not one. Periodic refresh, EDD on a large deposit and a re-apply
+  /// after a rejection are all new cases; decided cases stay immutable.
+  kycCases  KycCase[]
+  documents Document[]
+  kycCasesReviewed KycCase[] @relation("KycReviewer")
+
+  // ── accounts ─────────────────────────────────────────────────────────
+  tradingAccounts  TradingAccount[]
+  leverageRequests LeverageRequest[]
+
+  // ── ledger & funding ─────────────────────────────────────────────────
+  transactions    Transaction[]
+  deposits        Deposit[]
+  withdrawals     Withdrawal[]
+  transfers       InternalTransfer[]
+  fundingAddresses FundingAddress[]
+
+  // ── copy trading ─────────────────────────────────────────────────────
+  copyProvider  CopyProvider?
+  copyFollowing CopyFollower[]
+
+  // ── engagement ───────────────────────────────────────────────────────
+  competitionEntries CompetitionParticipant[]
+  redemptions        RewardRedemption[]
+  pointsEntries      PointsEntry[]
+  promotionEnrollments PromotionEnrollment[]
+
+  // ── integrations & ops ───────────────────────────────────────────────
+  consents      ThirdPartyConsent[]
+  notifications Notification[]
+  tickets       SupportTicket[]
+  ticketMessages SupportMessage[]
+  auditLogs     AuditLog[]
+
+  // ── referral attribution ─────────────────────────────────────────────
+  referralsMade    Referral[] @relation("ReferralReferrer")
+  referralReceived Referral?  @relation("ReferralReferred")
+  attributions     Attribution[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model TradingAccount {
+  id       String        @id @default(cuid())
+  /// Broker-facing login number, unique per platform server.
+  number   String        @unique
+  nickname String
+  kind     AccountKind   @default(LIVE)
+  status   AccountStatus @default(PENDING)
+
+  currency String @db.Char(3)
+  /// Stored as the denominator: 1:200 is `200`. Avoids parsing a display string.
+  leverage Int    @default(100)
+
+  /// Materialised from LedgerEntry — a cache, never the source of truth.
+  balanceMinor BigInt @default(0)
+  scale        Int    @default(2)
+
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platformId String
+  platform   TradingPlatform @relation(fields: [platformId], references: [id])
+  groupId    String?
+  group      AccountGroup?   @relation(fields: [groupId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Target of the composite FK on LedgerEntry / Trade / Position. Without it
+  /// nothing stops a JPY leg (scale 0) posting against a USD account (scale 2),
+  /// which corrupts `balanceMinor` by a factor of 100 with no error anywhere.
+  @@unique([id, currency, scale])
+
+  // ── back-refs ────────────────────────────────────────────────────────
+  credentialRef    PlatformCredentialRef?
+  leverageRequests LeverageRequest[]
+  ledgerEntries    LedgerEntry[]
+  deposits         Deposit[]
+  withdrawals      Withdrawal[]
+  transfersOut     InternalTransfer[] @relation("TransferFrom")
+  transfersIn      InternalTransfer[] @relation("TransferTo")
+  fundingAddresses FundingAddress[]
+  orders           Order[]
+  trades           Trade[]
+  positions        Position[]
+  copyProvider     CopyProvider?
+  copyFollowers    CopyFollower[]
+  competitionEntries CompetitionParticipant[]
+
+  @@index([userId, status])
+  @@index([platformId])
+  @@index([groupId])
+}

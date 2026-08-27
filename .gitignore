@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/app/generated/prisma
+
+# local secrets
+.env
+.env*.local
+
+# Editor/agent tooling dropped in by `prisma init` — not part of the project.
+/.agents/
+/.windsurf/
+/.claude/
+/skills-lock.json

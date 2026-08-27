@@ -1,0 +1,273 @@
+import "server-only";
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { readSession, type ActiveSession } from "./session";
+
+/**
+ * The data access layer. Every read of user-scoped data goes through here, and
+ * every function starts by establishing WHO is asking.
+ *
+ * `cache()` memoises per render pass, so a layout, a page and three components
+ * asking for the current user in one request produce one query, not five.
+ */
+
+export const getSession = cache(async (): Promise<ActiveSession | null> => readSession());
+
+/** Redirects to sign-in when there is no valid session. Use in layouts and pages. */
+export const requireSession = cache(async (): Promise<ActiveSession> => {
+  const session = await getSession();
+  if (!session) redirect("/sign-in");
+  return session;
+});
+
+/**
+ * A DTO, not the row. The User record carries `passwordHash`; returning the
+ * whole entity to a component is how that ends up serialised into a payload.
+ */
+export type CurrentUser = {
+  id: string;
+  email: string;
+  name: string;
+  status: string;
+  locale: string;
+  kycStatus: "incomplete" | "in-review" | "approved" | "action-required";
+  kycLevel: string;
+  points: number;
+  unreadNotifications: number;
+  roles: string[];
+};
+
+const KYC_STATUS_MAP: Record<string, CurrentUser["kycStatus"]> = {
+  NOT_STARTED: "incomplete",
+  IN_PROGRESS: "incomplete",
+  IN_REVIEW: "in-review",
+  APPROVED: "approved",
+  ACTION_REQUIRED: "action-required",
+  REJECTED: "action-required",
+  EXPIRED: "incomplete",
+  SUPERSEDED: "incomplete",
+};
+
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const session = await getSession();
+  if (!session) return null;
+
+  const user = await db.user.findUnique({
+    where: { id: session.userId },
+    // Explicit column list. Never `select: undefined` on a table holding a hash.
+    select: {
+      id: true,
+      email: true,
+      status: true,
+      locale: true,
+      profile: { select: { givenName: true, familyName: true, displayName: true } },
+      roles: { select: { role: { select: { key: true } } } },
+      kycCases: {
+        orderBy: { cycle: "desc" },
+        take: 1,
+        select: { status: true, level: true },
+      },
+      _count: { select: { notifications: { where: { readAt: null } } } },
+    },
+  });
+  if (!user) return null;
+
+  const points = await db.pointsEntry.aggregate({
+    where: { userId: user.id },
+    _sum: { delta: true },
+  });
+
+  const kyc = user.kycCases[0];
+  const name =
+    user.profile?.displayName ??
+    [user.profile?.givenName, user.profile?.familyName].filter(Boolean).join(" ") ??
+    user.email;
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: name || user.email,
+    status: user.status,
+    locale: user.locale,
+    kycStatus: kyc ? (KYC_STATUS_MAP[kyc.status] ?? "incomplete") : "incomplete",
+    kycLevel: kyc?.level ?? "NONE",
+    points: Number(points._sum.delta ?? 0n),
+    unreadNotifications: user._count.notifications,
+    roles: user.roles.map((r) => r.role.key),
+  };
+});
+
+export const requireUser = cache(async (): Promise<CurrentUser> => {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  return user;
+});
+
+/** Thrown by the funding guard so a caller can render the gate rather than a 500. */
+export class GateError extends Error {
+  readonly code: "KYC_REQUIRED";
+  constructor(public readonly kycStatus: CurrentUser["kycStatus"]) {
+    super("Verification is required before funding.");
+    this.code = "KYC_REQUIRED";
+    this.name = "GateError";
+  }
+}
+
+/**
+ * THE funding gate. Every funding mutation calls this first, and the UI gate is
+ * a consequence of it — never a substitute. A client that skips the page and
+ * posts straight to the action still lands here.
+ */
+export const requireFundingEligible = cache(async (): Promise<CurrentUser> => {
+  const user = await requireUser();
+  if (user.kycStatus !== "approved") throw new GateError(user.kycStatus);
+  return user;
+});
+
+/** Coarse role check. Permissions live on Role, so this stays a lookup, not an enum. */
+export async function requireRole(...allowed: string[]): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!allowed.some((r) => user.roles.includes(r))) redirect("/app");
+  return user;
+}
+
+/** Accounts the signed-in user actually owns. Never trust an id from a URL. */
+export const getOwnedAccounts = cache(async () => {
+  const session = await requireSession();
+  return db.tradingAccount.findMany({
+    where: { userId: session.userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true, number: true, nickname: true, kind: true, status: true,
+      currency: true, leverage: true, balanceMinor: true, scale: true,
+      platform: { select: { kind: true, label: true } },
+    },
+  });
+});
+
+/** Scoped by owner, so an account id in a URL cannot address someone else's row. */
+export const getOwnedAccount = cache(async (accountId: string) => {
+  const session = await requireSession();
+  return db.tradingAccount.findFirst({
+    where: { id: accountId, userId: session.userId },
+    select: {
+      id: true, number: true, nickname: true, kind: true, status: true,
+      currency: true, leverage: true, balanceMinor: true, scale: true,
+      platform: { select: { kind: true, label: true } },
+    },
+  });
+});
+
+export type KycStepView = {
+  key: string;
+  label: string;
+  status: "PENDING" | "CURRENT" | "COMPLETE" | "ACTION_REQUIRED";
+};
+
+/** The user's current KYC case and its steps. Drives every verification surface. */
+export const getKycCase = cache(async () => {
+  const session = await requireSession();
+  const kycCase = await db.kycCase.findFirst({
+    where: { userId: session.userId },
+    orderBy: { cycle: "desc" },
+    select: {
+      id: true, status: true, level: true, cycle: true, submittedAt: true, decidedAt: true,
+      steps: { orderBy: { ordinal: "asc" }, select: { key: true, label: true, status: true } },
+    },
+  });
+  if (!kycCase) return null;
+  return {
+    ...kycCase,
+    steps: kycCase.steps as KycStepView[],
+    done: kycCase.steps.filter((s) => s.status === "COMPLETE").length,
+    total: kycCase.steps.length,
+    next: kycCase.steps.find((s) => s.status === "CURRENT" || s.status === "ACTION_REQUIRED") ?? null,
+  };
+});
+
+/** Portfolio totals derived from the append-only ledger, not from a mutable column. */
+export const getPortfolio = cache(async () => {
+  const session = await requireSession();
+
+  const accounts = await db.tradingAccount.findMany({
+    where: { userId: session.userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true, number: true, nickname: true, kind: true, status: true,
+      currency: true, leverage: true, scale: true,
+      platform: { select: { kind: true } },
+      ledgerEntries: { select: { amountMinor: true, kind: true } },
+      positions: {
+        where: { closedAt: null },
+        select: { unrealisedPnlMinor: true, marginMinor: true },
+      },
+    },
+  });
+
+  const rows = accounts.map((a) => {
+    // Balance is the SUM of the entries. The cached column is never trusted here.
+    const balanceMinor = a.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
+    const floatingMinor = a.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
+    const usedMarginMinor = a.positions.reduce((n, p) => n + p.marginMinor, 0n);
+    const equityMinor = balanceMinor + floatingMinor;
+    const realisedMinor = a.ledgerEntries
+      .filter((e) => e.kind === "PNL")
+      .reduce((n, e) => n + e.amountMinor, 0n);
+
+    return {
+      id: a.id,
+      number: a.number,
+      nickname: a.nickname,
+      kind: a.kind,
+      status: a.status,
+      currency: a.currency,
+      leverage: a.leverage,
+      scale: a.scale,
+      platform: a.platform.kind,
+      balanceMinor,
+      equityMinor,
+      floatingMinor,
+      usedMarginMinor,
+      freeMarginMinor: equityMinor - usedMarginMinor,
+      totalPnlMinor: realisedMinor + floatingMinor,
+      openPositions: a.positions.length,
+    };
+  });
+
+  const sum = (pick: (r: (typeof rows)[number]) => bigint) => rows.reduce((n, r) => n + pick(r), 0n);
+
+  return {
+    accounts: rows,
+    totals: {
+      balanceMinor: sum((r) => r.balanceMinor),
+      equityMinor: sum((r) => r.equityMinor),
+      floatingMinor: sum((r) => r.floatingMinor),
+      usedMarginMinor: sum((r) => r.usedMarginMinor),
+      freeMarginMinor: sum((r) => r.freeMarginMinor),
+      totalPnlMinor: sum((r) => r.totalPnlMinor),
+      openPositions: rows.reduce((n, r) => n + r.openPositions, 0),
+      accountCount: rows.length,
+    },
+  };
+});
+
+/** Recent activity, newest first, from the real transaction and notification tables. */
+export const getRecentActivity = cache(async (limit = 6) => {
+  const session = await requireSession();
+  const [transactions, notifications] = await Promise.all([
+    db.transaction.findMany({
+      where: { userId: session.userId },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: { id: true, reference: true, kind: true, status: true, createdAt: true },
+    }),
+    db.notification.findMany({
+      where: { userId: session.userId },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+      select: { id: true, channel: true, title: true, body: true, createdAt: true, readAt: true },
+    }),
+  ]);
+  return { transactions, notifications };
+});

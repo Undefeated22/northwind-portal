@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import { requireFundingEligible, getKycCase, getPortfolio, GateError, requireUser } from "@/lib/auth/dal";
+import { KycGate } from "@/components/domain/kyc-gate";
+import { WithdrawFlow } from "@/components/domain/funding-gates";
+
+export const metadata: Metadata = { title: "Withdraw" };
+
+export default async function WithdrawPage() {
+  try {
+    await requireFundingEligible();
+  } catch (error) {
+    if (!(error instanceof GateError)) throw error;
+    const [user, kyc] = await Promise.all([requireUser(), getKycCase()]);
+    return (
+      <KycGate action="withdraw funds" kycStatus={user.kycStatus}
+        done={kyc?.done ?? 0} total={kyc?.total ?? 5} next={kyc?.next ?? null} />
+    );
+  }
+
+  const { accounts } = await getPortfolio();
+  return <WithdrawFlow accounts={accounts.filter((a) => a.kind !== "DEMO")} />;
+}

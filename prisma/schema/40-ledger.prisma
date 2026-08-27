@@ -1,0 +1,363 @@
+/// ═══════════════════════════════════════════════════════════════════════════
+/// LEDGER — money movement. Every amount in this file is a signed minor-unit
+/// BigInt. There is no Float, no Decimal and no numeric string anywhere below.
+///
+/// Shape of the domain:
+///   LedgerEntry  is the truth. Append-only, double-entry, never updated.
+///   Transaction  is the user-facing grouping of one or more legs.
+///   Deposit / Withdrawal / InternalTransfer are the rails that produce them,
+///                each 1:1 with a Transaction.
+///   FundingMethod / FundingAddress are funding configuration and plumbing.
+///   FxRate       is the observed-rate log, append-only, integer ratio only.
+///
+/// `asset` + `network` describe the on-chain rail (USDT / TRC20).
+/// `currency` + `scale` describe the credited account money (USD, 2).
+/// The two are converted through FxRate; they are not the same field.
+/// ═══════════════════════════════════════════════════════════════════════════
+
+/// Direction and reason of a single ledger leg.
+enum LedgerEntryKind {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER_IN
+  TRANSFER_OUT
+  CREDIT
+  FEE
+  COMMISSION
+  SWAP
+  PNL
+  POINTS
+  ADJUSTMENT
+}
+
+/// What a Transaction groups. Coarser than LedgerEntryKind: a transfer is one
+/// transaction with a TRANSFER_OUT leg and a TRANSFER_IN leg.
+enum TransactionKind {
+  DEPOSIT
+  WITHDRAWAL
+  INTERNAL_TRANSFER
+  CREDIT
+  FEE
+  ADJUSTMENT
+}
+
+/// A single immutable leg of double-entry bookkeeping against one account.
+/// Account balances are DERIVED by summing these rows — TradingAccount.balanceMinor
+/// is only a cache of that sum. A row is never updated and never deleted: a
+/// correction is a NEW compensating entry, never an edit of the original.
+model LedgerEntry {
+  id String @id @default(cuid())
+
+  /// Signed: positive credits the account, negative debits it. The legs of one
+  /// transactionId must sum to zero within a currency.
+  amountMinor BigInt
+  currency    String @db.Char(3)
+  scale       Int    @default(2)
+
+  kind LedgerEntryKind
+
+  /// Free-text reason. The only explanation an ADJUSTMENT or CREDIT ever gets,
+  /// so it is written once with the row and never revised.
+  memo String?
+
+  accountId String
+  /// Composite FK on (accountId, currency, scale) — not just accountId. The
+  /// database itself now rejects a leg posted in a denomination the account
+  /// does not hold, instead of silently corrupting the cached balance.
+  account   TradingAccount @relation(fields: [accountId, currency, scale], references: [id, currency, scale], onDelete: Restrict)
+
+  /// Groups the two legs of a transfer, or the single leg of a deposit.
+  /// Null for platform-posted legs (swap, commission) that have no user-facing
+  /// transaction. Restrict, not SetNull — an append-only row is never mutated.
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  /// append-only — createdAt only, by design. No updatedAt, no deletedAt.
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([transactionId])
+}
+
+/// The user-facing money movement shown in statements and reports, grouping the
+/// ledger legs it produced under one reference number.
+model Transaction {
+  id String @id @default(cuid())
+
+  /// The number quoted to the user and printed in reports.
+  reference String          @unique
+  kind      TransactionKind
+  /// Mirror of the owning rail row's status (Deposit / Withdrawal /
+  /// InternalTransfer), NOT an independent value. The rail owns settlement
+  /// state; two free columns for one movement let the client statement and the
+  /// ops queue disagree, with no defined precedence.
+  status         MovementStatus @default(PENDING)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  legs LedgerEntry[]
+
+  deposit    Deposit?
+  withdrawal Withdrawal?
+  transfer   InternalTransfer?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// An incoming crypto funding request, from address generation through to the
+/// confirmations that credit the trading account.
+model Deposit {
+  id String @id @default(cuid())
+
+  /// On-chain rail, e.g. asset "USDT" on network "TRC20".
+  asset   String
+  network String
+
+  /// The generated address the funds landed on, when the deposit was routed
+  /// through one rather than reconciled manually.
+  addressId String?
+  address   FundingAddress? @relation(fields: [addressId], references: [id], onDelete: Restrict)
+
+  txHash                String?
+  confirmations         Int     @default(0)
+  requiredConfirmations Int
+
+  /// Amount credited to the account, in the account's currency.
+  amountMinor BigInt
+  currency    String @db.Char(3)
+  scale       Int    @default(2)
+  feeMinor    BigInt @default(0)
+
+  status     MovementStatus @default(PENDING)
+  creditedAt DateTime?
+  /// Set when this deposit is unwound (reorg, chargeback, clawback). The
+  /// original row is never rewritten — a reversal is a new compensating record.
+  reversedAt DateTime?
+  reversalReason String?
+
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  accountId String
+  /// Composite FK on (accountId, currency, scale) — not just accountId. The
+  /// database itself now rejects a leg posted in a denomination the account
+  /// does not hold, instead of silently corrupting the cached balance.
+  account   TradingAccount @relation(fields: [accountId, currency, scale], references: [id, currency, scale], onDelete: Restrict)
+
+  transactionId String      @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // ponytail: txHash is indexed, not unique — one on-chain tx can batch several
+  // deposits. Credit idempotency is enforced in the crediting path; promote to
+  // @@unique([network, txHash, addressId]) if batched deposits never happen.
+  @@index([userId, createdAt])
+  @@index([accountId, createdAt])
+  @@index([status, createdAt])
+  @@index([addressId])
+  @@index([network, txHash])
+}
+
+/// An outgoing crypto payout, held until a second factor confirms it and then
+/// broadcast to the user's destination address.
+model Withdrawal {
+  id String @id @default(cuid())
+
+  asset   String
+  network String
+
+  /// Where the funds are sent. Supplied by the user, not a generated address.
+  destinationAddress String
+
+  txHash                String?
+  confirmations         Int     @default(0)
+  requiredConfirmations Int
+
+  /// Amount debited from the account, in the account's currency.
+  amountMinor BigInt
+  currency    String @db.Char(3)
+  scale       Int    @default(2)
+  feeMinor    BigInt @default(0)
+
+  status     MovementStatus @default(PENDING)
+  /// A withdrawal is debited, broadcast and settled — never "credited".
+  sentAt      DateTime?
+  settledAt   DateTime?
+
+  /// Who released the payout. Restrict, not SetNull: "which staff member
+  /// released this" must survive the staff member leaving. AuditLog cannot
+  /// carry it — its actor is SetNull by design.
+  approvedByUserId String?
+  approvedAt       DateTime?
+  /// Second approver, required above the four-eyes threshold.
+  secondApproverUserId String?
+  secondApprovedAt     DateTime?
+  /// Set when this deposit is unwound (reorg, chargeback, clawback). The
+  /// original row is never rewritten — a reversal is a new compensating record.
+  reversedAt DateTime?
+  reversalReason String?
+
+  /// Set when the second factor cleared. Null means the payout may not be
+  /// broadcast, whatever the status says.
+  securityConfirmedAt DateTime?
+
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  accountId String
+  /// Composite FK on (accountId, currency, scale) — not just accountId. The
+  /// database itself now rejects a leg posted in a denomination the account
+  /// does not hold, instead of silently corrupting the cached balance.
+  account   TradingAccount @relation(fields: [accountId, currency, scale], references: [id, currency, scale], onDelete: Restrict)
+
+  transactionId String      @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([accountId, createdAt])
+  @@index([status, createdAt])
+  @@index([network, txHash])
+  @@index([destinationAddress])
+}
+
+/// A book transfer between two of the same user's trading accounts, converted
+/// at an exact integer ratio when the accounts differ in currency.
+/// INVARIANT: fromAccountId != toAccountId. Prisma cannot express it; the
+/// migration adds a CHECK constraint by hand. A self-transfer would post two
+/// legs to the same account and net to nothing while looking like a movement.
+model InternalTransfer {
+  id String @id @default(cuid())
+
+  /// Debited from the source account, in the SOURCE account's currency.
+  amountMinor BigInt
+  currency    String @db.Char(3)
+  scale       Int    @default(2)
+  feeMinor    BigInt @default(0)
+
+  /// FX as an exact ratio, never a float. Credited amount in the destination
+  /// account's currency = (amountMinor - feeMinor) * rateNumerator / rateDenominator.
+  /// Same-currency transfers store 1 / 1.
+  rateNumerator   BigInt @default(1)
+  rateDenominator BigInt @default(1)
+
+  status MovementStatus @default(PENDING)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  fromAccountId String
+  fromAccount   TradingAccount @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccountId   String
+  toAccount     TradingAccount @relation("TransferTo", fields: [toAccountId], references: [id])
+
+  transactionId String      @unique
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([fromAccountId, createdAt])
+  @@index([toAccountId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Configuration for one funding rail: what may move over it, the limits and the
+/// fee. Crypto only — rows exist for USDT, USDC, BTC and ETH.
+model FundingMethod {
+  id String @id @default(cuid())
+
+  asset   String
+  network String
+  label   String
+
+  isDepositEnabled    Boolean @default(true)
+  isWithdrawalEnabled Boolean @default(true)
+
+  /// Limits and the flat part of the fee, quoted in the settlement currency
+  /// rather than the asset, so a single limit covers every rail.
+  minMinor     BigInt
+  maxMinor     BigInt
+  feeFlatMinor BigInt @default(0)
+  currency     String @default("USD") @db.Char(3)
+  scale        Int    @default(2)
+
+  /// Proportional part of the fee, in basis points. 25 = 0.25%.
+  feeBps Int @default(0)
+
+  /// Displayed to the user, e.g. "10-30 minutes".
+  arrivalEstimate String
+  /// Confirmations required before a deposit on this rail is credited.
+  confirmations   Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([asset, network])
+  @@index([asset])
+}
+
+/// A deposit address generated for one account on one network, and the wallet
+/// derivation reference needed to sweep whatever lands on it.
+model FundingAddress {
+  id String @id @default(cuid())
+
+  address String
+  asset   String
+  network String
+
+  /// Opaque pointer into the custody wallet (derivation path or provider id).
+  /// Never a key or a seed — this schema stores no secret material.
+  derivationRef String
+
+  expiresAt DateTime?
+
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  accountId String
+  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  deposits Deposit[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([address, network])
+  @@index([userId])
+  @@index([accountId, createdAt])
+  @@index([asset, network])
+  @@index([expiresAt])
+}
+
+/// One observed conversion rate between two assets, kept as an exact integer
+/// ratio so no float ever touches a converted amount.
+model FxRate {
+  id String @id @default(cuid())
+
+  /// Asset codes, not the Char(3) money currency — "USDT" and "USDC" are four
+  /// characters and must fit.
+  base  String @db.VarChar(12)
+  quote String @db.VarChar(12)
+
+  /// 1 base = rateNumerator / rateDenominator quote.
+  rateNumerator   BigInt
+  rateDenominator BigInt
+
+  /// When the rate was true at the source, which is not when we stored it.
+  observedAt DateTime
+  source     String?
+
+  /// append-only — createdAt only, by design. A revised rate is a new row.
+  createdAt DateTime @default(now())
+
+  @@index([base, quote, observedAt])
+  @@index([observedAt])
+}
