@@ -72,12 +72,19 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
       const account = await tx.tradingAccount.findFirst({
         where: { id: data.accountId, userId: user.id },
         select: {
-          id: true, number: true, nickname: true, currency: true, scale: true,
+          id: true, number: true, nickname: true, currency: true, scale: true, kind: true,
           ledgerEntries: { select: { amountMinor: true } },
           positions: { where: { closedAt: null }, select: { marginMinor: true, unrealisedPnlMinor: true } },
         },
       });
       if (!account) throw new Error("NO_ACCOUNT");
+      // A demo balance is invented, so it can never become a payout. The
+      // withdraw PAGE filters demo accounts out of its picker, but a filtered
+      // list is not a control — the id arrives from the browser and this is the
+      // only place that can refuse it.
+      if (account.kind === "DEMO") {
+        throw new Error("DEMO:A demo account holds simulated funds and cannot be withdrawn from.");
+      }
 
       const balance = account.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
       const floating = account.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
@@ -161,6 +168,7 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
     const message = e instanceof Error ? e.message : "";
     if (message === "NO_ACCOUNT") return { ok: false, error: "That account is not yours." };
     if (message.startsWith("QUOTE:")) return { ok: false, error: message.slice(6) };
+    if (message.startsWith("DEMO:")) return { ok: false, error: message.slice(5) };
     return { ok: false, error: "The withdrawal could not be submitted. Nothing was debited." };
   }
 }

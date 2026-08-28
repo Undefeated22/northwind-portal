@@ -135,6 +135,7 @@ export async function decideWithdrawal(
         select: {
           id: true, status: true, amountMinor: true, currency: true, userId: true,
           approvedByUserId: true, secondApproverUserId: true, transactionId: true,
+          accountId: true, scale: true, feeMinor: true,
         },
       });
       if (!["PENDING", "IN_REVIEW"].includes(w.status)) {
@@ -145,12 +146,48 @@ export async function decideWithdrawal(
         if (!reason?.trim()) throw new AdminError("invalid", "A rejection needs a reason the client will see.");
         await tx.withdrawal.update({ where: { id: w.id }, data: { status: "REJECTED" } });
         await tx.transaction.update({ where: { id: w.transactionId }, data: { status: "REJECTED" } });
+
+        // Give the money back.
+        //
+        // submitWithdrawal debits the ledger the moment the request is raised,
+        // so the funds have already left the derived balance. Rejecting used to
+        // change three statuses and stop, which destroyed the client's money:
+        // the debit stayed and nothing ever offset it.
+        //
+        // The ledger is append-only, so this is a NEW compensating leg rather
+        // than an edit — the original debit stays on the statement beside its
+        // reversal. Same kinds as the original legs, so every aggregate built on
+        // them (the withdrawals-per-day metric, lifetime totals) nets to zero
+        // for a payout that never happened.
+        await tx.ledgerEntry.create({
+          data: {
+            accountId: w.accountId, amountMinor: w.amountMinor,
+            currency: w.currency, scale: w.scale,
+            kind: "WITHDRAWAL", transactionId: w.transactionId,
+            memo: `Reversal — withdrawal rejected: ${reason.trim()}`,
+          },
+        });
+        if (w.feeMinor > 0n) {
+          await tx.ledgerEntry.create({
+            data: {
+              accountId: w.accountId, amountMinor: w.feeMinor,
+              currency: w.currency, scale: w.scale,
+              kind: "FEE", transactionId: w.transactionId,
+              memo: "Reversal — withdrawal rejected, fee returned",
+            },
+          });
+        }
         await tx.notification.create({
-          data: { userId: w.userId, channel: "FUNDING", title: "Withdrawal rejected", body: reason.trim() },
+          data: {
+            userId: w.userId, channel: "FUNDING", title: "Withdrawal rejected",
+            body: `${reason.trim()} The amount and any fee have been returned to your account.`,
+            actionUrl: "/app/funding/history",
+          },
         });
         await auditIn(tx, {
           actorUserId: staff.id, action: "withdrawal.rejected",
-          entityType: "Withdrawal", entityId: w.id, after: { reason: reason.trim() }, ip,
+          entityType: "Withdrawal", entityId: w.id,
+          after: { reason: reason.trim(), reversedMinor: (w.amountMinor + w.feeMinor).toString() }, ip,
         });
         message = "Withdrawal rejected.";
         return;

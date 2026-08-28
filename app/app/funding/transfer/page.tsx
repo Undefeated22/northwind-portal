@@ -18,5 +18,9 @@ export default async function TransferPage() {
   }
 
   const { accounts } = await getPortfolio();
-  return <TransferForm accounts={accounts} />;
+  // Demo accounts are excluded here as the deposit and withdraw pages already
+  // do. The real refusal is in submitTransfer — a filtered list is presentation,
+  // not a control — but offering an account the server will reject is its own
+  // defect.
+  return <TransferForm accounts={accounts.filter((a) => a.kind !== "DEMO")} />;
 }

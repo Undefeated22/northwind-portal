@@ -56,7 +56,7 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
       const accounts = await tx.tradingAccount.findMany({
         where: { id: { in: [fromAccountId, toAccountId] }, userId: user.id },
         select: {
-          id: true, number: true, nickname: true, currency: true, scale: true,
+          id: true, number: true, nickname: true, currency: true, scale: true, kind: true,
           ledgerEntries: { select: { amountMinor: true } },
           positions: { where: { closedAt: null }, select: { marginMinor: true, unrealisedPnlMinor: true } },
         },
@@ -64,6 +64,15 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
       const from = accounts.find((a) => a.id === fromAccountId);
       const to = accounts.find((a) => a.id === toAccountId);
       if (!from || !to) throw new Error("NO_ACCOUNT");
+
+      // A demo account is a sandbox, and its balance is invented. Letting it
+      // fund a live account would turn simulated capital into a withdrawable
+      // balance, and then into a payout request — through the ordinary UI, with
+      // no tampering. The boundary holds in BOTH directions: a live account
+      // topping up a demo one would quietly destroy real money.
+      if (from.kind === "DEMO" || to.kind === "DEMO") {
+        throw new Error("DEMO:A demo account cannot transfer to or from a live account. Its balance is simulated.");
+      }
 
       // A cross-currency transfer needs a rate. Rather than invent one silently,
       // refuse it — a wrong rate here is a real loss.
@@ -150,6 +159,7 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
     if (m === "NO_ACCOUNT") return { ok: false, error: "One of those accounts is not yours." };
     if (m.startsWith("FUNDS:")) return { ok: false, error: m.slice(6) };
     if (m.startsWith("CURRENCY:")) return { ok: false, error: m.slice(9) };
+    if (m.startsWith("DEMO:")) return { ok: false, error: m.slice(5) };
     return { ok: false, error: "The transfer could not be completed. Nothing was moved." };
   }
 }
