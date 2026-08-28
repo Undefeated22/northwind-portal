@@ -45,6 +45,24 @@ link_up() {
   [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' "$u/sign-in")" = "200" ]
 }
 
+# A 200 on the page is not a working page. `next start` serves HTML naming the
+# build it was started on, but reads chunks off disk — so rebuilding under a
+# running server leaves it pointing at a stylesheet that no longer exists. The
+# page then renders as unstyled HTML while every health check still says 200.
+assets_ok() {
+  local html css
+  html=$(curl -s -m 10 "http://localhost:$PORT/sign-in") || return 0
+  css=$(printf '%s' "$html" | grep -o '/_next/static/[^"]*\.css' | head -1)
+  [ -n "$css" ] || return 0
+  [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "http://localhost:$PORT$css")" = "200" ]
+}
+
+stop_app() {
+  local pid
+  pid=$(ss -ltnp 2>/dev/null | grep ":$PORT" | grep -o 'pid=[0-9]*' | cut -d= -f2 | head -1)
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && sleep 3
+}
+
 start_app() {
   say "app on :$PORT is down — starting it"
   ( cd "$DIR" && ALLOW_TUNNEL_ORIGIN=1 nohup npx next start -p "$PORT" >> "$DIR/ops/app.log" 2>&1 & )
@@ -93,6 +111,11 @@ COOLDOWN="${COOLDOWN:-120}"
 
 check() {
   app_up || start_app || return
+
+  if ! assets_ok; then
+    say "app is serving a stale build (its stylesheet 404s) — restarting it"
+    stop_app; start_app || return
+  fi
 
   if link_up; then
     [ "$FAILS" -gt 0 ] && say "link recovered on its own after $FAILS failed check(s)"
