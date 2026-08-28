@@ -1,10 +1,141 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// VERIFICATION — KYC as an explicit state machine.
+/// The user's single KYC file: current stage, granted level, and the decision.
+model KycCase {
+  id              String             @id @default(cuid())
+  status          KycCaseStatus      @default(NOT_STARTED)
+  /// Verification tier actually granted so far — drives what the account may do.
+  level           KycLevel           @default(NONE)
+  submittedAt     DateTime?
+  decidedAt       DateTime?
+  decisionReason  String?
+  /// Staff member who decided. A real FK — the person who approved a KYC case
+  /// is exactly the record that must not dangle.
+  reviewerId      String?
+  userId          String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  /// Which round of verification this is for the user. 1 is the first.
+  cycle           Int                @default(1)
+  isPep           Boolean            @default(false)
+  /// When this approval must be refreshed. Drives the periodic-review sweep.
+  nextReviewDueAt DateTime?
+  /// 0-100, higher is riskier. Feeds the EDD threshold and the review cadence.
+  riskRating      Int?
+  sanctionsResult ScreeningResult    @default(NOT_SCREENED)
+  screenedAt      DateTime?
+  /// Set when a later case replaces this one. A decided case is never rewritten;
+  /// a re-verification is a NEW case pointing back at what it superseded.
+  supersededById  String?            @unique
+  documents       Document[]
+  reviewer        User?              @relation("KycReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  supersededBy    KycCase?           @relation("KycSupersedes", fields: [supersededById], references: [id], onDelete: Restrict)
+  supersedes      KycCase?           @relation("KycSupersedes")
+  user            User               @relation(fields: [userId], references: [id])
+  providerChecks  KycProviderCheck[]
+  steps           KycStep[]
+
+  /// One case per user per cycle — a re-verification is a NEW cycle.
+  @@unique([userId, cycle])
+  /// At most one OPEN case per user, expressed as a PARTIAL index at model level.
+  /// It must not sit on the field: Prisma reads a field-level `@unique` on a FK
+  /// as defining a one-to-one relation, which would cap a user at a single case
+  /// for life and silently contradict the cycle above.
+  @@unique([userId], map: "KycCase_one_open_per_user", where: raw("(status = ANY (ARRAY['NOT_STARTED'::\"KycCaseStatus\", 'IN_PROGRESS'::\"KycCaseStatus\", 'IN_REVIEW'::\"KycCaseStatus\", 'ACTION_REQUIRED'::\"KycCaseStatus\"]))"))
+  @@index([status, submittedAt])
+  @@index([reviewerId])
+  @@index([nextReviewDueAt])
+}
+
+/// One step of the KYC flow with its own state — powers autosave and resume.
+model KycStep {
+  id          String        @id @default(cuid())
+  /// Stable code the UI keys off, e.g. "personal_details". Never renamed.
+  key         String
+  ordinal     Int
+  label       String
+  status      KycStepStatus @default(PENDING)
+  /// Partially-entered answers for this step. Autosaved, overwritten freely.
+  /// Redact before write. Retained, so treat as a disclosure surface.
+  payload     Json?
+  completedAt DateTime?
+  caseId      String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  /// When this payload may be purged. A retention job keys on this column;
+  /// without it there is nothing to sweep and the blob lives forever.
+  retainUntil DateTime?
+  case        KycCase       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, key])
+  @@index([caseId, ordinal])
+}
+
+/// An uploaded verification file, tracked by object-store key and review state.
+model Document {
+  id              String         @id @default(cuid())
+  kind            DocumentKind
+  /// Object-store key, never a URL — links are signed at read time.
+  storageKey      String         @unique
+  mimeType        String
+  sizeBytes       Int
+  status          DocumentStatus @default(UPLOADED)
+  rejectionReason String?
+  userId          String
+  caseId          String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  case            KycCase?       @relation(fields: [caseId], references: [id])
+  user            User           @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([caseId])
+  @@index([status])
+}
+
+/// append-only — the REQUEST record for one outbound call to a verification
+/// provider. Written once when we call out, never touched again.
 ///
-/// One KycCase per user, one KycStep row per step so "resume where you left
-/// off" and "additional information required" are reads, not inference.
-/// No booleans on User: every lifecycle lives in a status enum here.
-/// ═══════════════════════════════════════════════════════════════════════════
+/// The status of that check lives in KycProviderCheckResult, one row per
+/// callback. This split is deliberate: the previous single-table design carried
+/// a mutable `status` plus `@@unique([provider, reference])`, which forbade
+/// appending a second row for the same reference — so the async callback had no
+/// choice but to UPDATE, and an investigator could only ever see the provider's
+/// final answer, never what it said first.
+model KycProviderCheck {
+  id             String                   @id @default(cuid())
+  /// Vendor slug, e.g. "sumsub", "onfido".
+  provider       String
+  /// The provider's own id for this check — used to match async callbacks.
+  reference      String
+  requestedAt    DateTime                 @default(now())
+  caseId         String
+  createdAt      DateTime                 @default(now())
+  /// What we sent. Redact before writing: this must never carry a raw document.
+  requestPayload Json?
+  case           KycCase                  @relation(fields: [caseId], references: [id])
+  results        KycProviderCheckResult[]
+
+  @@unique([provider, reference])
+  @@index([caseId, requestedAt])
+}
+
+/// append-only — one row per callback from the provider. The current status of a
+/// check is the most recent row here; earlier rows preserve what the provider
+/// said before it changed its mind.
+model KycProviderCheckResult {
+  id          String              @id @default(cuid())
+  status      ProviderCheckStatus
+  /// Vendor payloads carry document numbers and biometric match data. Encrypt
+  /// at rest and purge on schedule — this is not ordinary application data.
+  rawResponse Json
+  receivedAt  DateTime            @default(now())
+  checkId     String
+  createdAt   DateTime            @default(now())
+  retainUntil DateTime?
+  check       KycProviderCheck    @relation(fields: [checkId], references: [id])
+
+  @@index([checkId, receivedAt])
+  @@index([status, receivedAt])
+}
 
 enum KycCaseStatus {
   NOT_STARTED
@@ -68,157 +199,3 @@ enum ProviderCheckStatus {
   FAILED
   ERROR
 }
-
-/// The user's single KYC file: current stage, granted level, and the decision.
-model KycCase {
-  id     String        @id @default(cuid())
-  status KycCaseStatus @default(NOT_STARTED)
-  /// Verification tier actually granted so far — drives what the account may do.
-  level  KycLevel      @default(NONE)
-
-  submittedAt    DateTime?
-  decidedAt      DateTime?
-  decisionReason String?
-
-  /// Which round of verification this is for the user. 1 is the first.
-  cycle Int @default(1)
-  /// Set when a later case replaces this one. A decided case is never rewritten;
-  /// a re-verification is a NEW case pointing back at what it superseded.
-  supersededById String?  @unique
-  supersededBy   KycCase? @relation("KycSupersedes", fields: [supersededById], references: [id], onDelete: Restrict)
-  supersedes     KycCase? @relation("KycSupersedes")
-
-  /// When this approval must be refreshed. Drives the periodic-review sweep.
-  nextReviewDueAt DateTime?
-  /// 0-100, higher is riskier. Feeds the EDD threshold and the review cadence.
-  riskRating      Int?
-  isPep           Boolean         @default(false)
-  sanctionsResult ScreeningResult @default(NOT_SCREENED)
-  screenedAt      DateTime?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  /// Staff member who decided. A real FK — the person who approved a KYC case
-  /// is exactly the record that must not dangle.
-  reviewerId String?
-  reviewer   User?   @relation("KycReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  steps         KycStep[]
-  documents     Document[]
-  providerChecks KycProviderCheck[]
-
-  /// One case per user per cycle. At most one OPEN case is enforced by a
-  /// partial unique index added in the migration, which Prisma cannot express.
-  @@unique([userId, cycle])
-  @@index([status, submittedAt])
-  @@index([reviewerId])
-  @@index([nextReviewDueAt])
-}
-
-/// One step of the KYC flow with its own state — powers autosave and resume.
-model KycStep {
-  id      String        @id @default(cuid())
-  /// Stable code the UI keys off, e.g. "personal_details". Never renamed.
-  key     String
-  ordinal Int
-  label   String
-  status  KycStepStatus @default(PENDING)
-  /// Partially-entered answers for this step. Autosaved, overwritten freely.
-  /// Redact before write. Retained, so treat as a disclosure surface.
-  payload Json?
-  /// When this payload may be purged. A retention job keys on this column;
-  /// without it there is nothing to sweep and the blob lives forever.
-  retainUntil DateTime?
-
-  completedAt DateTime?
-
-  caseId String
-  case   KycCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([caseId, key])
-  @@index([caseId, ordinal])
-}
-
-/// An uploaded verification file, tracked by object-store key and review state.
-model Document {
-  id              String         @id @default(cuid())
-  kind            DocumentKind
-  /// Object-store key, never a URL — links are signed at read time.
-  storageKey      String         @unique
-  mimeType        String
-  sizeBytes       Int
-  status          DocumentStatus @default(UPLOADED)
-  rejectionReason String?
-
-  userId String
-  user   User     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  caseId String?
-  case   KycCase? @relation(fields: [caseId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, createdAt])
-  @@index([caseId])
-  @@index([status])
-}
-
-/// append-only — the REQUEST record for one outbound call to a verification
-/// provider. Written once when we call out, never touched again.
-///
-/// The status of that check lives in KycProviderCheckResult, one row per
-/// callback. This split is deliberate: the previous single-table design carried
-/// a mutable `status` plus `@@unique([provider, reference])`, which forbade
-/// appending a second row for the same reference — so the async callback had no
-/// choice but to UPDATE, and an investigator could only ever see the provider's
-/// final answer, never what it said first.
-model KycProviderCheck {
-  id          String   @id @default(cuid())
-  /// Vendor slug, e.g. "sumsub", "onfido".
-  provider    String
-  /// The provider's own id for this check — used to match async callbacks.
-  reference   String
-  /// What we sent. Redact before writing: this must never carry a raw document.
-  requestPayload Json?
-  requestedAt DateTime @default(now())
-
-  caseId String
-  case   KycCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  results KycProviderCheckResult[]
-
-  /// One request per provider reference. Callbacks append results instead.
-  @@unique([provider, reference])
-  @@index([caseId, requestedAt])
-}
-
-/// append-only — one row per callback from the provider. The current status of a
-/// check is the most recent row here; earlier rows preserve what the provider
-/// said before it changed its mind.
-model KycProviderCheckResult {
-  id          String              @id @default(cuid())
-  status      ProviderCheckStatus
-  /// Vendor payloads carry document numbers and biometric match data. Encrypt
-  /// at rest and purge on schedule — this is not ordinary application data.
-  rawResponse Json
-  retainUntil DateTime?
-  receivedAt  DateTime            @default(now())
-
-  checkId String
-  check   KycProviderCheck @relation(fields: [checkId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@index([checkId, receivedAt])
-  @@index([status, receivedAt])
-}
-

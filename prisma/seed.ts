@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { hashPassword } from "../lib/auth/password";
+import { PERMISSIONS, ROLE_PERMISSIONS } from "../lib/admin/permissions";
 
 /**
  * The three demo personas, as real rows.
@@ -53,7 +54,7 @@ async function main() {
       "PlatformCredentialRef","LeverageRequest","TradingAccount",
       "Session","TwoFactorMethod","TrustedDevice","RecoveryCode","VerificationToken",
       "UserRole","AdminUser","Address","Profile","User",
-      "SupportMessage","SupportTicket","DownloadRelease","Download",
+      "AdminUser","SupportMessage","SupportTicket","DownloadRelease","Download",
       "LeaderboardSnapshot","CompetitionParticipant","CompetitionPrize","Competition",
       "PromotionEnrollment","Promotion","RewardRedemption","Reward","RewardCategory",
       "CopyAllocation","CopyFollower","ProviderPerformance","CopyProvider",
@@ -73,6 +74,19 @@ async function main() {
     ].map(([key, description]) => db.role.create({ data: { key, description } })),
   );
   const clientRole = roles[0];
+
+  // ── permissions, granted to roles ───────────────────────────────────────
+  const permissionRows = await Promise.all(
+    Object.entries(PERMISSIONS).map(([key, description]) =>
+      db.permission.create({ data: { key, description } })),
+  );
+  const permByKey = Object.fromEntries(permissionRows.map((p) => [p.key, p.id]));
+  const roleByKey = Object.fromEntries(roles.map((r) => [r.key, r.id]));
+
+  await db.rolePermission.createMany({
+    data: Object.entries(ROLE_PERMISSIONS).flatMap(([roleKey, keys]) =>
+      keys.map((k) => ({ roleId: roleByKey[roleKey], permissionId: permByKey[k] }))),
+  });
 
   // ── platforms ──────────────────────────────────────────────────────────
   const mt5 = await db.tradingPlatform.create({
@@ -114,6 +128,25 @@ async function main() {
   );
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
+
+  // ── staff ───────────────────────────────────────────────────────────────
+  // Three accounts so the permission split is demonstrable: an admin who can do
+  // everything, a compliance officer who decides KYC but cannot move money, and
+  // a support agent who can read and reply but not much else.
+  for (const [email, given, family, roleKey, ref] of [
+    ["admin@northwind.test", "Dana", "Whitlock", "ADMIN", "EMP-0001"],
+    ["compliance@northwind.test", "Ravi", "Menon", "COMPLIANCE", "EMP-0042"],
+    ["support@northwind.test", "Iris", "Bakker", "SUPPORT", "EMP-0117"],
+  ] as const) {
+    const staff = await db.user.create({
+      data: {
+        email, passwordHash, status: "ACTIVE",
+        profile: { create: { givenName: given, familyName: family, displayName: `${given} ${family}` } },
+        roles: { create: [{ roleId: roleByKey[roleKey] }, { roleId: clientRole.id }] },
+      },
+    });
+    await db.adminUser.create({ data: { userId: staff.id, employeeRef: ref, lastActiveAt: day(1) } });
+  }
 
   // ── persona 1: brand new, unverified ───────────────────────────────────
   await db.user.create({
@@ -635,6 +668,31 @@ async function main() {
     },
   });
 
+  // A withdrawal awaiting approval, deliberately above the four-eyes threshold.
+  const wTx = await db.transaction.create({
+    data: { userId: tobias.id, reference: "TXN-5042100-W1", kind: "WITHDRAWAL", status: "PENDING" },
+  });
+  await db.withdrawal.create({
+    data: {
+      userId: tobias.id, accountId: core.id, transactionId: wTx.id,
+      asset: "USDT", network: "TRC20", destinationAddress: "TDEMOe058a87f7854017b17e5c3a168d02",
+      amountMinor: 2_500_000n, currency: "USD", scale: 2, feeMinor: 100n,
+      requiredConfirmations: 20, status: "PENDING", securityConfirmedAt: day(1),
+    },
+  });
+  // And a small one that only needs a single approval.
+  const wTx2 = await db.transaction.create({
+    data: { userId: tobias.id, reference: "TXN-5042101-W2", kind: "WITHDRAWAL", status: "PENDING" },
+  });
+  await db.withdrawal.create({
+    data: {
+      userId: tobias.id, accountId: swing.id, transactionId: wTx2.id,
+      asset: "USDC", network: "ARBITRUM", destinationAddress: "0xDEMO0faf91b9495cc7ceb240e22587271931c1d4",
+      amountMinor: 45_000n, currency: "USD", scale: 2, feeMinor: 50n,
+      requiredConfirmations: 20, status: "PENDING", securityConfirmedAt: day(1),
+    },
+  });
+
   await db.notification.createMany({
     data: [
       { userId: tobias.id, channel: "TRADING", title: "XAUUSD position opened", body: "1.20 lots at 2,418.00" },
@@ -661,6 +719,9 @@ async function main() {
     competitionEntrants: await db.competitionParticipant.count(),
     downloads: await db.downloadRelease.count(),
     tickets: await db.supportTicket.count(),
+    permissions: await db.permission.count(),
+    staff: await db.adminUser.count(),
+    pendingWithdrawals: await db.withdrawal.count({ where: { status: "PENDING" } }),
   };
   console.log("Seeded:", counts);
   console.log(`\nSign in with any of:\n  new@northwind.test\n  verified@northwind.test\n  trader@northwind.test\nPassword: ${DEMO_PASSWORD}`);

@@ -26,17 +26,10 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
   const warning = drawdownWarning(provider.maxDrawdownBps);
   const isFollowing = followed.has(provider.slug);
 
-  const day = 86_400_000;
-  const t0 = Date.now() - provider.equityCurve.length * day;
-  const curve = provider.equityCurve.map((v, i) => ({ t: t0 + i * day, v }));
-
-  // Peak-to-trough at every point, so the drawdown chart shows the shape of the
-  // pain rather than a single worst-case number.
-  let peak = provider.equityCurve[0] ?? 0;
-  const drawdown = provider.equityCurve.map((v, i) => {
-    peak = Math.max(peak, v);
-    return { t: t0 + i * day, v: peak > 0 ? -((peak - v) / peak) * 100 : 0 };
-  });
+  // Both series carry real observation dates from the database, so nothing here
+  // reads a clock or mutates while rendering.
+  const curve = provider.equityCurve.map((v, i) => ({ t: provider.equityCurveAt[i], v }));
+  const drawdown = provider.drawdown;
 
   return (
     <div className="flex flex-col gap-6">

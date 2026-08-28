@@ -189,6 +189,22 @@ serialisable DESCRIPTORS: `ColumnMeta` for tables, `ValueFormat` for charts.
   Demo accounts are funded through the ledger so the balance stays derived.
 - **Raising leverage states what it costs** in distance-to-stop-out terms.
 
+## Back office (/admin)
+- **404, never 403, for non-staff.** The back office does not confirm its own
+  existence to a client who guesses the URL.
+- **Permissions are rows, not an enum** — 17 of them, granted to roles. The rail
+  hides what a role cannot reach, but hiding is a courtesy: the server refuses.
+- **`checkPermission` for pages, `requirePermission` for actions.** The throwing
+  one in a Server Component becomes a 500, and "you lack this permission" is not
+  a server fault — pages render a refusal instead.
+- **Four-eyes above 10,000 USD.** Two DIFFERENT approvers, and the first cannot
+  give the second. Enforced in the transaction, not by a disabled button.
+- **Every mutation writes an AuditLog row inside its own transaction**, so a
+  change that cannot be audited never commits.
+- **Suspending a user revokes their sessions in the same transaction.**
+- **A points debit that would go below zero is refused** — the ledger cannot go
+  negative.
+
 ## Conventions
 - `lib/nav.ts` is the single source of truth for the side rail, command palette and
   mobile sheet. Add a route there, in one place.

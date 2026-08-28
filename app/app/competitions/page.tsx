@@ -20,8 +20,18 @@ const SCORING: Record<string, string> = {
   VOLUME: "Traded volume",
 };
 
+/**
+ * The instant this request rendered, handed to the countdown so its first paint
+ * is correct. Read here rather than in the component body — a clock read during
+ * render is impure even on the server.
+ */
+function renderInstant(): number {
+  return Date.now();
+}
+
 export default async function CompetitionsPage() {
   const user = await requireUser();
+  const renderedAt = renderInstant();
 
   const competitions = await db.competition.findMany({
     where: { status: { in: ["LIVE", "UPCOMING", "ENDED", "SETTLED", "CANCELLED"] } },
@@ -83,6 +93,7 @@ export default async function CompetitionsPage() {
                   startsAt={current.startsAt.toISOString()}
                   endsAt={current.endsAt.toISOString()}
                   status={current.status}
+                  nowMs={renderedAt}
                 />
               </div>
 

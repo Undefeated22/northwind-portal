@@ -1,77 +1,54 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// ACCOUNTS — what a TradingAccount hangs off: the platform it lives on, the
-/// broker-side group that prices it, leverage changes, and the pointer to its
-/// platform secret. Conventions per 00-core.prisma.
-/// ═══════════════════════════════════════════════════════════════════════════
-
-/// Which trading front-end / server family an account lives on.
-enum PlatformKind {
-  MT4
-  MT5
-  WEB
-  DESKTOP
-}
-
 /// A bookable platform server (e.g. MT5 "TMGM-Live02") accounts are opened on.
 model TradingPlatform {
-  id       String       @id @default(cuid())
-  kind     PlatformKind
+  id        String           @id @default(cuid())
+  kind      PlatformKind
   /// Broker server identifier as the terminal expects it, e.g. "TMGM-Live02".
-  server   String       @unique
+  server    String           @unique
   /// Human label shown in the portal, e.g. "MT5 Live — Sydney".
-  label    String
-  isActive Boolean      @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  accounts TradingAccount[]
+  label     String
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  accounts  TradingAccount[]
 
   @@index([isActive, kind])
 }
 
 /// Broker-side pricing bucket: which spread/commission profile an account gets.
 model AccountGroup {
-  id   String @id @default(cuid())
+  id           String           @id @default(cuid())
   /// Broker group path, e.g. "real\\Standard\\USD".
-  name String @unique
+  name         String           @unique
   /// Label of the spread/commission profile applied to this group,
   /// e.g. "Standard — 0.0 pip + $3.5/lot". The numbers live broker-side.
   profileLabel String
-
-  isActive Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  accounts TradingAccount[]
+  isActive     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  accounts     TradingAccount[]
 
   @@index([isActive])
 }
 
 /// A request to change an account's leverage — a risk event, reviewed then applied.
 model LeverageRequest {
-  id String @id @default(cuid())
-
+  id                String         @id @default(cuid())
   /// Denominators, same convention as TradingAccount.leverage: 1:200 is `200`.
   originalLeverage  Int
   requestedLeverage Int
-
-  status MovementStatus @default(PENDING)
+  status            MovementStatus @default(PENDING)
   /// When the client submitted it — the domain event time, not the row's.
-  submittedAt DateTime  @default(now())
+  submittedAt       DateTime       @default(now())
   /// Set once the request leaves review, whatever the outcome.
-  processedAt DateTime?
+  processedAt       DateTime?
   /// Client's stated reason, or the reviewer's note on rejection.
-  reason      String?
-
-  userId    String
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId String
-  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  reason            String?
+  userId            String
+  accountId         String
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  account           TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, submittedAt])
   @@index([accountId, submittedAt])
@@ -82,21 +59,26 @@ model LeverageRequest {
 /// The raw platform password is NEVER stored here, logged, or proxied through
 /// this system — only `secretRef` is, and it is an opaque lookup key.
 model PlatformCredentialRef {
-  id String @id @default(cuid())
-
+  id             String         @id @default(cuid())
   /// Opaque handle into the secret store (e.g. "vault://mt5/acct/abc123").
   /// Not a secret, not reversible into one.
-  secretRef String @unique
+  secretRef      String         @unique
   /// Last time the underlying secret was rotated.
-  rotatedAt DateTime?
+  rotatedAt      DateTime?
   /// Last time the secret was handed to the platform on the user's behalf.
   lastBrokeredAt DateTime?
-
-  accountId String         @unique
-  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  accountId      String         @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  account        TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([rotatedAt])
+}
+
+/// Which trading front-end / server family an account lives on.
+enum PlatformKind {
+  MT4
+  MT5
+  WEB
+  DESKTOP
 }

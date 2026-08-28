@@ -30,6 +30,18 @@ const KIND_LABEL: Record<string, string> = {
   COUPON: "Coupon",
 };
 
+/**
+ * Points expiring inside `days`. The clock is read here rather than in the
+ * component body — calling `Date.now()` during render is impure, and this file
+ * is a Server Component.
+ */
+function expiringWithin(entries: { delta: bigint; expiresAt: Date | null }[], days: number): bigint {
+  const cutoff = new Date(Date.now() + days * 86_400_000);
+  return entries
+    .filter((e) => e.delta > 0n && e.expiresAt && e.expiresAt < cutoff)
+    .reduce((n, e) => n + e.delta, 0n);
+}
+
 export default async function RewardsPage() {
   const user = await requireUser();
 
@@ -60,10 +72,7 @@ export default async function RewardsPage() {
   const balance = entries.reduce((n, e) => n + e.delta, 0n);
   const earned = entries.filter((e) => e.delta > 0n).reduce((n, e) => n + e.delta, 0n);
   const spent = entries.filter((e) => e.delta < 0n).reduce((n, e) => n - e.delta, 0n);
-  const soon = new Date(Date.now() + 90 * 86_400_000);
-  const expiring = entries
-    .filter((e) => e.delta > 0n && e.expiresAt && e.expiresAt < soon)
-    .reduce((n, e) => n + e.delta, 0n);
+  const expiring = expiringWithin(entries, 90);
 
   const pts = (n: bigint) => Number(n).toLocaleString("en-US");
 

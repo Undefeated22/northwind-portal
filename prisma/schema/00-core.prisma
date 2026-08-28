@@ -1,22 +1,94 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// CORE — the two hub models plus shared enums.
-///
-/// CONVENTIONS (every domain file must follow these):
-///   • ids            `String @id @default(cuid())`
-///   • money          `*Minor BigInt` + `currency String @db.Char(3)` + `scale Int @default(2)`
-///                    NEVER Float/Decimal. A signed minor-unit integer is the only
-///                    representation of an amount anywhere in this schema.
-///   • timestamps     `createdAt DateTime @default(now())` and, where a row is
-///                    mutable, `updatedAt DateTime @updatedAt`
-///   • immutability   Append-only tables (LedgerEntry, AuditLog, SecurityEvent,
-///                    Quote, Candle) carry NO `updatedAt` and are never updated.
-///   • deletion       No soft-delete columns. Lifecycle lives in a status enum.
-///   • indexes        Every FK is indexed, plus the real query paths
-///                    (`@@index([accountId, createdAt])` style).
-///   • back-refs      User and TradingAccount below already declare the opposite
-///                    side of every relation. Domain files MUST match those field
-///                    names exactly or the schema will not validate.
-/// ═══════════════════════════════════════════════════════════════════════════
+model User {
+  id                   String                   @id @default(cuid())
+  email                String                   @unique
+  /// Argon2id hash. A raw password is never stored, logged or proxied.
+  passwordHash         String?
+  status               UserStatus               @default(PENDING)
+  locale               String                   @default("en")
+  timezone             String                   @default("UTC")
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  addresses            Address[]
+  adminUser            AdminUser?
+  attributions         Attribution[]
+  auditLogs            AuditLog[]
+  competitionEntries   CompetitionParticipant[]
+  copyFollowing        CopyFollower[]
+  copyProvider         CopyProvider?
+  deposits             Deposit[]
+  documents            Document[]
+  fundingAddresses     FundingAddress[]
+  transfers            InternalTransfer[]
+  kycCasesReviewed     KycCase[]                @relation("KycReviewer")
+  kycCases             KycCase[]
+  legalAcceptances     LegalAcceptance[]
+  leverageRequests     LeverageRequest[]
+  notifications        Notification[]
+  pointsEntries        PointsEntry[]
+  profile              Profile?
+  promotionEnrollments PromotionEnrollment[]
+  recoveryCodes        RecoveryCode[]
+  referralReceived     Referral?                @relation("ReferralReferred")
+  referralsMade        Referral[]               @relation("ReferralReferrer")
+  redemptions          RewardRedemption[]
+  securityEvents       SecurityEvent[]
+  sessions             Session[]
+  ticketMessages       SupportMessage[]
+  tickets              SupportTicket[]
+  consents             ThirdPartyConsent[]
+  tradingAccounts      TradingAccount[]
+  transactions         Transaction[]
+  trustedDevices       TrustedDevice[]
+  twoFactor            TwoFactorMethod[]
+  roles                UserRole[]
+  verificationTokens   VerificationToken[]
+  withdrawals          Withdrawal[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model TradingAccount {
+  id                 String                   @id @default(cuid())
+  /// Broker-facing login number, unique per platform server.
+  number             String                   @unique
+  nickname           String
+  kind               AccountKind              @default(LIVE)
+  status             AccountStatus            @default(PENDING)
+  currency           String                   @db.Char(3)
+  /// Stored as the denominator: 1:200 is `200`. Avoids parsing a display string.
+  leverage           Int                      @default(100)
+  /// Materialised from LedgerEntry — a cache, never the source of truth.
+  balanceMinor       BigInt                   @default(0)
+  scale              Int                      @default(2)
+  userId             String
+  platformId         String
+  groupId            String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  competitionEntries CompetitionParticipant[]
+  copyFollowers      CopyFollower[]
+  copyProvider       CopyProvider?
+  deposits           Deposit[]
+  fundingAddresses   FundingAddress[]
+  transfersOut       InternalTransfer[]       @relation("TransferFrom")
+  transfersIn        InternalTransfer[]       @relation("TransferTo")
+  ledgerEntries      LedgerEntry[]
+  leverageRequests   LeverageRequest[]
+  orders             Order[]
+  credentialRef      PlatformCredentialRef?
+  positions          Position[]
+  trades             Trade[]
+  group              AccountGroup?            @relation(fields: [groupId], references: [id])
+  platform           TradingPlatform          @relation(fields: [platformId], references: [id])
+  user               User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  withdrawals        Withdrawal[]
+
+  @@unique([id, currency, scale])
+  @@index([userId, status])
+  @@index([platformId])
+  @@index([groupId])
+}
 
 enum UserStatus {
   PENDING
@@ -53,131 +125,11 @@ enum MovementStatus {
   PENDING
   IN_REVIEW
   PROCESSING
-  BROADCAST
-  AWAITING_CONFIRMATION
   COMPLETED
-  REVERSED
   REJECTED
   FAILED
   CANCELLED
-}
-
-model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  /// Argon2id hash. A raw password is never stored, logged or proxied.
-  passwordHash String?
-  status    UserStatus @default(PENDING)
-  locale    String     @default("en")
-  timezone  String     @default("UTC")
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-
-  // ── identity & access ────────────────────────────────────────────────
-  profile        Profile?
-  addresses      Address[]
-  sessions       Session[]
-  twoFactor      TwoFactorMethod[]
-  trustedDevices TrustedDevice[]
-  securityEvents SecurityEvent[]
-  roles          UserRole[]
-  adminUser      AdminUser?
-  verificationTokens VerificationToken[]
-  recoveryCodes  RecoveryCode[]
-  legalAcceptances LegalAcceptance[]
-
-  // ── verification ─────────────────────────────────────────────────────
-  /// Many, not one. Periodic refresh, EDD on a large deposit and a re-apply
-  /// after a rejection are all new cases; decided cases stay immutable.
-  kycCases  KycCase[]
-  documents Document[]
-  kycCasesReviewed KycCase[] @relation("KycReviewer")
-
-  // ── accounts ─────────────────────────────────────────────────────────
-  tradingAccounts  TradingAccount[]
-  leverageRequests LeverageRequest[]
-
-  // ── ledger & funding ─────────────────────────────────────────────────
-  transactions    Transaction[]
-  deposits        Deposit[]
-  withdrawals     Withdrawal[]
-  transfers       InternalTransfer[]
-  fundingAddresses FundingAddress[]
-
-  // ── copy trading ─────────────────────────────────────────────────────
-  copyProvider  CopyProvider?
-  copyFollowing CopyFollower[]
-
-  // ── engagement ───────────────────────────────────────────────────────
-  competitionEntries CompetitionParticipant[]
-  redemptions        RewardRedemption[]
-  pointsEntries      PointsEntry[]
-  promotionEnrollments PromotionEnrollment[]
-
-  // ── integrations & ops ───────────────────────────────────────────────
-  consents      ThirdPartyConsent[]
-  notifications Notification[]
-  tickets       SupportTicket[]
-  ticketMessages SupportMessage[]
-  auditLogs     AuditLog[]
-
-  // ── referral attribution ─────────────────────────────────────────────
-  referralsMade    Referral[] @relation("ReferralReferrer")
-  referralReceived Referral?  @relation("ReferralReferred")
-  attributions     Attribution[]
-
-  @@index([status])
-  @@index([createdAt])
-}
-
-model TradingAccount {
-  id       String        @id @default(cuid())
-  /// Broker-facing login number, unique per platform server.
-  number   String        @unique
-  nickname String
-  kind     AccountKind   @default(LIVE)
-  status   AccountStatus @default(PENDING)
-
-  currency String @db.Char(3)
-  /// Stored as the denominator: 1:200 is `200`. Avoids parsing a display string.
-  leverage Int    @default(100)
-
-  /// Materialised from LedgerEntry — a cache, never the source of truth.
-  balanceMinor BigInt @default(0)
-  scale        Int    @default(2)
-
-  userId     String
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platformId String
-  platform   TradingPlatform @relation(fields: [platformId], references: [id])
-  groupId    String?
-  group      AccountGroup?   @relation(fields: [groupId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// Target of the composite FK on LedgerEntry / Trade / Position. Without it
-  /// nothing stops a JPY leg (scale 0) posting against a USD account (scale 2),
-  /// which corrupts `balanceMinor` by a factor of 100 with no error anywhere.
-  @@unique([id, currency, scale])
-
-  // ── back-refs ────────────────────────────────────────────────────────
-  credentialRef    PlatformCredentialRef?
-  leverageRequests LeverageRequest[]
-  ledgerEntries    LedgerEntry[]
-  deposits         Deposit[]
-  withdrawals      Withdrawal[]
-  transfersOut     InternalTransfer[] @relation("TransferFrom")
-  transfersIn      InternalTransfer[] @relation("TransferTo")
-  fundingAddresses FundingAddress[]
-  orders           Order[]
-  trades           Trade[]
-  positions        Position[]
-  copyProvider     CopyProvider?
-  copyFollowers    CopyFollower[]
-  competitionEntries CompetitionParticipant[]
-
-  @@index([userId, status])
-  @@index([platformId])
-  @@index([groupId])
+  BROADCAST
+  AWAITING_CONFIRMATION
+  REVERSED
 }

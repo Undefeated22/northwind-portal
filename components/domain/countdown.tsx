@@ -13,17 +13,20 @@ import * as React from "react";
 type Phase = "upcoming" | "live" | "ending-soon" | "ended";
 
 export function Countdown({
-  startsAt, endsAt, status,
+  startsAt, endsAt, status, nowMs,
 }: {
   startsAt: string;
   endsAt: string;
   status: string;
+  /**
+   * The instant the server rendered at. Passing it in means the first paint is
+   * already correct and the effect only has to start an interval — no
+   * synchronous setState in the effect body, and no hydration mismatch.
+   */
+  nowMs: number;
 }) {
-  // Server render uses the start value; the client takes over after hydration,
-  // so there is no mismatch and no ambient clock during SSR.
-  const [now, setNow] = React.useState(() => Date.parse(startsAt));
+  const [now, setNow] = React.useState(nowMs);
   React.useEffect(() => {
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);

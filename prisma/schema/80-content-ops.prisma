@@ -1,12 +1,445 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// CONTENT & OPS — everything the portal shows that isn't the client's own
-/// money (analysis, news, calendar, platform downloads) plus the operational
-/// spine underneath it: third-party consent, inbound webhooks, notifications,
-/// support, audit, and referral/campaign attribution.
-/// Conventions per 00-core.prisma. `PlatformKind` is reused from
-/// 30-accounts.prisma — a download targets the same platform family an account
-/// is opened on.
-/// ═══════════════════════════════════════════════════════════════════════════
+/// A published trade idea: direction, levels and a shelf life.
+model MarketAnalysis {
+  id           String            @id @default(cuid())
+  /// Desk or vendor that authored it, e.g. "Trading Central".
+  source       String
+  direction    AnalysisDirection
+  /// Chart timeframe the call is made on, e.g. "H1", "D1".
+  timeframe    String
+  /// Levels are prices, so they follow the money rule: signed minor units of
+  /// the symbol's quote currency. EURUSD 1.08423 at priceScale 5 is 108423.
+  entryMinor   BigInt
+  targetMinor  BigInt
+  stopMinor    BigInt
+  /// Quote currency the levels are denominated in.
+  currency     String            @db.Char(3)
+  /// 0–100. Not a probability, just the desk's own conviction score.
+  confidence   Int
+  publishedAt  DateTime          @default(now())
+  /// After this the idea is stale and the UI stops surfacing it.
+  expiresAt    DateTime?
+  /// TRUE means this row is demo content generated for the portal, not a real
+  /// desk call. Nothing simulated may ever be presented as live research.
+  isSimulated  Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  instrumentId String
+  instrument   Instrument        @relation(fields: [instrumentId], references: [id])
+
+  @@index([instrumentId, publishedAt])
+  @@index([publishedAt])
+  @@index([expiresAt])
+  @@index([isSimulated, publishedAt])
+}
+
+/// A syndicated news story with a scored sentiment and the symbols it moves.
+model NewsItem {
+  id          String   @id @default(cuid())
+  headline    String
+  summary     String
+  source      String
+  /// Canonical article link, and the ingest dedupe key.
+  url         String   @unique
+  /// -100 (max bearish) … 0 (neutral) … +100 (max bullish).
+  sentiment   Int
+  /// 0–100: how much this story matters to a trading audience at all.
+  relevance   Int
+  /// Tickers this story is tagged against, e.g. ["EURUSD", "XAUUSD"].
+  symbols     String[]
+  publishedAt DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([publishedAt])
+  @@index([relevance, publishedAt])
+  @@index([symbols], type: Gin)
+}
+
+/// A scheduled macro release on the economic calendar.
+model EconomicEvent {
+  id            String      @id @default(cuid())
+  name          String
+  /// Currency the release moves, e.g. "USD" for NFP.
+  currency      String      @db.Char(3)
+  impact        EventImpact
+  scheduledAt   DateTime
+  /// These three are String?, NOT minor-unit integers, and that is deliberate:
+  /// they are not money. A calendar feed mixes percentages ("3.4%"), counts in
+  /// thousands ("187K"), index points ("48.7"), ratios and the literal string
+  /// "—" for a release with no prior. There is no single currency or scale that
+  /// makes them comparable, so they are stored exactly as published and are
+  /// display-only — nothing computes with them.
+  previousValue String?
+  forecastValue String?
+  /// Null until the number actually prints.
+  actualValue   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([scheduledAt])
+  @@index([currency, scheduledAt])
+  @@index([impact, scheduledAt])
+}
+
+/// A downloadable product (a terminal, a plugin), independent of its versions.
+model Download {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  name         String
+  platformKind PlatformKind
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  releases     DownloadRelease[]
+
+  @@index([platformKind])
+}
+
+/// One shipped version of a Download. The reference site exposed no version and
+/// no release date at all — this table is what makes "which build am I running"
+/// answerable, and lets an old build stay linkable after a new one ships.
+model DownloadRelease {
+  id           String   @id @default(cuid())
+  version      String
+  /// Markdown changelog shown on the downloads page.
+  releaseNotes String?
+  /// Object-store key for the binary. Not a public URL — the URL is signed at
+  /// request time so a build can be pulled without becoming permanently public.
+  fileKey      String
+  sizeBytes    BigInt
+  /// SHA-256 hex digest, so a client can verify what they downloaded.
+  checksum     String
+  releasedAt   DateTime
+  /// The build the download button points at. One per Download, enforced in
+  /// application code on publish — Postgres has no partial unique in Prisma.
+  isCurrent    Boolean  @default(false)
+  downloadId   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  download     Download @relation(fields: [downloadId], references: [id], onDelete: Cascade)
+
+  @@unique([downloadId, version])
+  @@index([downloadId, releasedAt])
+  @@index([downloadId, isCurrent])
+}
+
+/// An external service we hand client data to, and the terms that cover it.
+model ThirdPartyIntegration {
+  id                  String              @id @default(cuid())
+  /// Stable machine key used in code and in the consent dialog, e.g. "trading-central".
+  key                 String              @unique
+  displayName         String
+  vendor              String
+  /// Plain-language list of what leaves our system, shown verbatim in the dialog.
+  dataShared          String
+  /// Bump this string whenever `dataShared` or the vendor terms change; every
+  /// user is then re-prompted on next access. See ThirdPartyConsent.
+  currentTermsVersion String
+  isActive            Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  consents            ThirdPartyConsent[]
+
+  @@index([isActive])
+}
+
+/// One user's acceptance of ONE version of an integration's terms.
+///
+/// Consent is versioned rather than a boolean flag: access is granted only when
+/// a non-revoked row exists whose `termsVersion` equals the integration's
+/// current `currentTermsVersion`. Changing the terms therefore re-prompts every
+/// user automatically, because the old row no longer matches — nobody has to
+/// remember to reset a flag, and no user is silently held to terms they never
+/// saw. The superseded rows stay as the audit trail of what was agreed when.
+/// append-only — ONE ROW PER EVENT, grant or revoke. The previous design had
+/// `@@unique([integrationId, userId, termsVersion])` plus a mutable `revokedAt`,
+/// so a user who accepted v3, revoked, then re-accepted v3 could only be
+/// recorded by clearing revokedAt — erasing the revocation, which is precisely
+/// the event a consent audit exists to prove. Current state is the latest row.
+model ThirdPartyConsent {
+  id            String                @id @default(cuid())
+  /// The exact `ThirdPartyIntegration.currentTermsVersion` shown at accept time.
+  termsVersion  String
+  acceptedAt    DateTime              @default(now())
+  /// Evidence captured at accept time. Optional — a proxy can strip either, and
+  /// a missing user agent must not block a consent write.
+  ip            String?
+  userAgent     String?
+  integrationId String
+  userId        String
+  createdAt     DateTime              @default(now())
+  action        ConsentAction         @default(GRANTED)
+  integration   ThirdPartyIntegration @relation(fields: [integrationId], references: [id])
+  user          User                  @relation(fields: [userId], references: [id])
+
+  @@index([integrationId, userId, acceptedAt])
+  @@index([userId, acceptedAt])
+  @@index([integrationId])
+}
+
+/// Raw inbound webhook from a provider (PSP, KYC vendor, platform bridge).
+/// append-only — the received facts are never rewritten. `processedAt` and
+/// `error` are stamped once by the handler and the row is then final; the
+/// payload itself is immutable evidence, so there is no `updatedAt`.
+/// (provider, externalId) is the idempotency key: a redelivery collides on the
+/// unique index instead of double-crediting anything.
+/// append-only — the immutable RECEIPT of what a provider sent us. Nothing here
+/// is ever rewritten. Processing history lives in WebhookAttempt: "write-once
+/// later" is still mutable, a retrying handler overwrote `error`, and a webhook
+/// that failed three different ways only ever showed the last one — on the very
+/// table that gates double-crediting.
+model WebhookEvent {
+  id          String           @id @default(cuid())
+  provider    String
+  /// The provider's own event id, exactly as sent.
+  externalId  String
+  /// PSP and KYC payloads routinely carry tokens, signed URLs and PAN
+  /// fragments. Encrypt at rest; `retainUntil` is what a purge job keys on.
+  payload     Json
+  receivedAt  DateTime         @default(now())
+  createdAt   DateTime         @default(now())
+  retainUntil DateTime?
+  attempts    WebhookAttempt[]
+
+  @@unique([provider, externalId])
+  @@index([provider, receivedAt])
+  @@index([retainUntil])
+}
+
+/// append-only — one row per processing attempt. The current state of a webhook
+/// is its latest attempt; earlier rows keep the full failure history that a
+/// funding incident actually needs.
+model WebhookAttempt {
+  id          String         @id @default(cuid())
+  attemptNo   Int
+  outcome     WebhookOutcome
+  error       String?
+  startedAt   DateTime       @default(now())
+  completedAt DateTime?
+  eventId     String
+  createdAt   DateTime       @default(now())
+  event       WebhookEvent   @relation(fields: [eventId], references: [id])
+
+  @@unique([eventId, attemptNo])
+  @@index([outcome, startedAt])
+}
+
+/// An in-portal message to one user, per channel, read or unread.
+model Notification {
+  id        String              @id @default(cuid())
+  channel   NotificationChannel
+  title     String
+  body      String
+  /// Null means unread — the unread badge is `readAt: null`, not a flag column.
+  readAt    DateTime?
+  /// Where the notification deep-links to, e.g. "/funding/withdrawals/abc".
+  actionUrl String?
+  userId    String
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@index([userId, channel, createdAt])
+}
+
+/// A support conversation opened by a client.
+model SupportTicket {
+  id        String           @id @default(cuid())
+  /// Human-quotable id shown to the client, e.g. "TKT-4F2A19".
+  reference String           @unique
+  subject   String
+  /// Free-text routing bucket, e.g. "Funding", "Platform". Not an enum: ops
+  /// re-cut these categories far more often than a migration is worth.
+  category  String
+  priority  TicketPriority   @default(NORMAL)
+  status    TicketStatus     @default(OPEN)
+  /// Set when status reaches CLOSED.
+  closedAt  DateTime?
+  userId    String
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  messages  SupportMessage[]
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, priority, updatedAt])
+  @@index([status, createdAt])
+}
+
+/// One message on a support ticket, from either the client or a staff member.
+model SupportMessage {
+  id           String        @id @default(cuid())
+  body         String
+  /// TRUE when written by an agent. Denormalised from the author's role on
+  /// purpose: the thread must still render correctly years later even if the
+  /// author's roles have since changed.
+  isStaff      Boolean       @default(false)
+  /// Array of { fileKey, name, sizeBytes, contentType } — object-store keys,
+  /// never the file bytes.
+  attachments  Json?
+  ticketId     String
+  authorUserId String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  author       User?         @relation(fields: [authorUserId], references: [id])
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([authorUserId, createdAt])
+}
+
+/// Who changed what, before and after.
+/// append-only — never updated, never deleted, no `updatedAt`.
+/// The row is written in the SAME database transaction as the change it
+/// describes, so an audit entry cannot exist without its change and a change
+/// cannot commit without its audit entry. It is not a background log.
+/// `actorUserId` is SetNull rather than Cascade: the trail must outlive the
+/// account, so deleting a user blanks the actor and keeps the history.
+/// NOTE ON before/after: these are generic pre/post images of any model, so they
+/// are the schema's real secret-leak surface. Write paths MUST redact
+/// passwordHash, tokenHash, secretRef and derivationRef, and should write an
+/// allowlisted subset of fields rather than a whole entity.
+model AuditLog {
+  id          String   @id @default(cuid())
+  /// Null for system actions — schedulers, webhook handlers, migrations.
+  actorUserId String?
+  /// Verb, e.g. "withdrawal.approved", "account.leverage_changed".
+  action      String
+  /// Prisma model name of the row that changed, e.g. "Withdrawal".
+  entityType  String
+  entityId    String
+  /// Changed fields only, pre- and post-image. Null on create/delete
+  /// respectively. Secrets and password hashes are redacted before write.
+  before      Json?
+  after       Json?
+  /// Request IP. Null for system actions, which have no request.
+  ip          String?
+  createdAt   DateTime @default(now())
+  actor       User?    @relation(fields: [actorUserId], references: [id])
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+}
+
+/// One referred signup, linking the referrer to the user they brought in.
+model Referral {
+  id             String         @id @default(cuid())
+  /// The referrer's share code as it was used at signup, kept even if the
+  /// referrer later rotates their code.
+  code           String
+  status         ReferralStatus @default(PENDING)
+  referrerUserId String
+  /// Unique: a user can be referred exactly once, ever. This is what stops
+  /// self-referral loops and double-payouts.
+  referredUserId String         @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  referred       User           @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  referrer       User           @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Cascade)
+
+  @@index([referrerUserId, createdAt])
+  @@index([code])
+  @@index([status, createdAt])
+}
+
+/// A marketing campaign that traffic can be attributed to.
+model Campaign {
+  id           String        @id @default(cuid())
+  /// Matched against the inbound `utm_campaign`.
+  code         String        @unique
+  name         String
+  /// utm_source, e.g. "google".
+  source       String
+  /// utm_medium, e.g. "cpc".
+  medium       String
+  startsAt     DateTime
+  endsAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  attributions Attribution[]
+
+  @@index([startsAt, endsAt])
+  @@index([source, medium])
+}
+
+/// One visitor's funnel: landed → registered → verified → funded → traded.
+/// Each stage is a nullable timestamp, so a stage is either dated or not
+/// reached; admin analytics reads conversion straight off these columns rather
+/// than re-deriving it by joining half the schema.
+model Attribution {
+  id            String    @id @default(cuid())
+  /// Null until the visitor registers — the row starts anonymous at landing.
+  userId        String?
+  /// Null when the traffic carried no recognisable campaign (direct, organic).
+  campaignId    String?
+  landedAt      DateTime  @default(now())
+  registeredAt  DateTime?
+  verifiedAt    DateTime?
+  fundedAt      DateTime?
+  firstTradedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  campaign      Campaign? @relation(fields: [campaignId], references: [id])
+  user          User?     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([campaignId, landedAt])
+  @@index([landedAt])
+  @@index([campaignId, registeredAt])
+  @@index([registeredAt])
+  @@index([verifiedAt])
+  @@index([fundedAt])
+  @@index([firstTradedAt])
+}
+
+/// A versioned agreement the client must accept — the client agreement, risk
+/// disclosure, privacy policy, PDS/target-market determination, marketing
+/// opt-in. Third-party vendor terms are ThirdPartyIntegration; this is ours.
+/// Without it, User.status PENDING -> ACTIVE recorded nothing about what was
+/// agreed at signup, which is the consent record a regulator asks for first.
+model LegalDocument {
+  id            String            @id @default(cuid())
+  /// Stable key, e.g. "client-agreement", "risk-disclosure", "privacy-policy".
+  key           String
+  version       String
+  title         String
+  /// Object-store key for the rendered document as served at this version.
+  bodyKey       String?
+  effectiveFrom DateTime
+  /// Null while current. Set when a newer version takes over.
+  retiredAt     DateTime?
+  /// Whether acceptance is required to activate an account.
+  isMandatory   Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  acceptances   LegalAcceptance[]
+
+  @@unique([key, version])
+  @@index([key, effectiveFrom])
+}
+
+/// append-only — one row per acceptance event. Never updated; a re-acceptance
+/// of a new version is a new row, and the old rows are the audit trail.
+model LegalAcceptance {
+  id         String        @id @default(cuid())
+  action     ConsentAction @default(GRANTED)
+  /// Denormalised so the evidence survives even if the document row is retired.
+  version    String
+  acceptedAt DateTime      @default(now())
+  ip         String?
+  userAgent  String?
+  documentId String
+  userId     String
+  createdAt  DateTime      @default(now())
+  document   LegalDocument @relation(fields: [documentId], references: [id])
+  user       User          @relation(fields: [userId], references: [id])
+
+  @@index([userId, acceptedAt])
+  @@index([documentId, acceptedAt])
+}
 
 /// Which way a published analysis leans. NEUTRAL is a real call, not a null.
 enum AnalysisDirection {
@@ -58,513 +491,13 @@ enum ReferralStatus {
   REJECTED
 }
 
-/// A published trade idea: direction, levels and a shelf life.
-model MarketAnalysis {
-  id        String            @id @default(cuid())
-  /// Desk or vendor that authored it, e.g. "Trading Central".
-  source    String
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
-  direction AnalysisDirection
-  /// Chart timeframe the call is made on, e.g. "H1", "D1".
-  timeframe String
-
-  /// Levels are prices, so they follow the money rule: signed minor units of
-  /// the symbol's quote currency. EURUSD 1.08423 at priceScale 5 is 108423.
-  entryMinor  BigInt
-  targetMinor BigInt
-  stopMinor   BigInt
-  /// Quote currency the levels are denominated in.
-  currency    String @db.Char(3)
-  /// Minor-unit exponent for the levels. Deliberately NOT defaulted to 2 —
-  /// FX quotes are 5, metals 2, indices 1, and a wrong default is a wrong price.
-  /// priceScale deliberately absent — read it from `instrument`. Two copies
-  /// could disagree, and a call rendered at scale 2 instead of 5 shows a stop
-  /// off by 1000x.
-
-  /// 0–100. Not a probability, just the desk's own conviction score.
-  confidence Int
-
-  publishedAt DateTime  @default(now())
-  /// After this the idea is stale and the UI stops surfacing it.
-  expiresAt   DateTime?
-
-  /// TRUE means this row is demo content generated for the portal, not a real
-  /// desk call. Nothing simulated may ever be presented as live research.
-  isSimulated Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([instrumentId, publishedAt])
-  @@index([publishedAt])
-  @@index([expiresAt])
-  @@index([isSimulated, publishedAt])
-}
-
-/// A syndicated news story with a scored sentiment and the symbols it moves.
-model NewsItem {
-  id       String @id @default(cuid())
-  headline String
-  summary  String
-  source   String
-  /// Canonical article link, and the ingest dedupe key.
-  url      String @unique
-
-  /// -100 (max bearish) … 0 (neutral) … +100 (max bullish).
-  sentiment Int
-  /// 0–100: how much this story matters to a trading audience at all.
-  relevance Int
-  /// Tickers this story is tagged against, e.g. ["EURUSD", "XAUUSD"].
-  symbols   String[]
-
-  publishedAt DateTime
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([publishedAt])
-  @@index([relevance, publishedAt])
-  @@index([symbols(ops: ArrayOps)], type: Gin)
-}
-
-/// A scheduled macro release on the economic calendar.
-model EconomicEvent {
-  id       String      @id @default(cuid())
-  name     String
-  /// Currency the release moves, e.g. "USD" for NFP.
-  currency String      @db.Char(3)
-  impact   EventImpact
-
-  scheduledAt DateTime
-
-  /// These three are String?, NOT minor-unit integers, and that is deliberate:
-  /// they are not money. A calendar feed mixes percentages ("3.4%"), counts in
-  /// thousands ("187K"), index points ("48.7"), ratios and the literal string
-  /// "—" for a release with no prior. There is no single currency or scale that
-  /// makes them comparable, so they are stored exactly as published and are
-  /// display-only — nothing computes with them.
-  previousValue String?
-  forecastValue String?
-  /// Null until the number actually prints.
-  actualValue   String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([scheduledAt])
-  @@index([currency, scheduledAt])
-  @@index([impact, scheduledAt])
-}
-
-/// A downloadable product (a terminal, a plugin), independent of its versions.
-model Download {
-  id           String       @id @default(cuid())
-  slug         String       @unique
-  name         String
-  platformKind PlatformKind
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  releases DownloadRelease[]
-
-  @@index([platformKind])
-}
-
-/// One shipped version of a Download. The reference site exposed no version and
-/// no release date at all — this table is what makes "which build am I running"
-/// answerable, and lets an old build stay linkable after a new one ships.
-model DownloadRelease {
-  id      String @id @default(cuid())
-  version String
-  /// Markdown changelog shown on the downloads page.
-  releaseNotes String?
-  /// Object-store key for the binary. Not a public URL — the URL is signed at
-  /// request time so a build can be pulled without becoming permanently public.
-  fileKey   String
-  sizeBytes BigInt
-  /// SHA-256 hex digest, so a client can verify what they downloaded.
-  checksum  String
-  releasedAt DateTime
-  /// The build the download button points at. One per Download, enforced in
-  /// application code on publish — Postgres has no partial unique in Prisma.
-  isCurrent  Boolean @default(false)
-
-  downloadId String
-  download   Download @relation(fields: [downloadId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([downloadId, version])
-  @@index([downloadId, releasedAt])
-  @@index([downloadId, isCurrent])
-}
-
-/// An external service we hand client data to, and the terms that cover it.
-model ThirdPartyIntegration {
-  id          String @id @default(cuid())
-  /// Stable machine key used in code and in the consent dialog, e.g. "trading-central".
-  key         String @unique
-  displayName String
-  vendor      String
-  /// Plain-language list of what leaves our system, shown verbatim in the dialog.
-  dataShared  String
-  /// Bump this string whenever `dataShared` or the vendor terms change; every
-  /// user is then re-prompted on next access. See ThirdPartyConsent.
-  currentTermsVersion String
-  isActive    Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  consents ThirdPartyConsent[]
-
-  @@index([isActive])
-}
-
-/// One user's acceptance of ONE version of an integration's terms.
-///
-/// Consent is versioned rather than a boolean flag: access is granted only when
-/// a non-revoked row exists whose `termsVersion` equals the integration's
-/// current `currentTermsVersion`. Changing the terms therefore re-prompts every
-/// user automatically, because the old row no longer matches — nobody has to
-/// remember to reset a flag, and no user is silently held to terms they never
-/// saw. The superseded rows stay as the audit trail of what was agreed when.
-/// append-only — ONE ROW PER EVENT, grant or revoke. The previous design had
-/// `@@unique([integrationId, userId, termsVersion])` plus a mutable `revokedAt`,
-/// so a user who accepted v3, revoked, then re-accepted v3 could only be
-/// recorded by clearing revokedAt — erasing the revocation, which is precisely
-/// the event a consent audit exists to prove. Current state is the latest row.
-model ThirdPartyConsent {
-  id          String   @id @default(cuid())
-  action      ConsentAction @default(GRANTED)
-  /// The exact `ThirdPartyIntegration.currentTermsVersion` shown at accept time.
-  termsVersion String
-  acceptedAt  DateTime @default(now())
-  /// Evidence captured at accept time. Optional — a proxy can strip either, and
-  /// a missing user agent must not block a consent write.
-  ip          String?
-  userAgent   String?
-
-  integrationId String
-  /// Restrict, not Cascade: this table IS the consent audit trail, so retiring
-  /// an integration must not delete the evidence that consent was given or withdrawn.
-  integration   ThirdPartyIntegration @relation(fields: [integrationId], references: [id], onDelete: Restrict)
-  userId        String
-  user          User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@index([integrationId, userId, acceptedAt])
-  @@index([userId, acceptedAt])
-  @@index([integrationId])
-}
-
-/// Raw inbound webhook from a provider (PSP, KYC vendor, platform bridge).
-/// append-only — the received facts are never rewritten. `processedAt` and
-/// `error` are stamped once by the handler and the row is then final; the
-/// payload itself is immutable evidence, so there is no `updatedAt`.
-/// (provider, externalId) is the idempotency key: a redelivery collides on the
-/// unique index instead of double-crediting anything.
-/// append-only — the immutable RECEIPT of what a provider sent us. Nothing here
-/// is ever rewritten. Processing history lives in WebhookAttempt: "write-once
-/// later" is still mutable, a retrying handler overwrote `error`, and a webhook
-/// that failed three different ways only ever showed the last one — on the very
-/// table that gates double-crediting.
-model WebhookEvent {
-  id         String   @id @default(cuid())
-  provider   String
-  /// The provider's own event id, exactly as sent.
-  externalId String
-  /// PSP and KYC payloads routinely carry tokens, signed URLs and PAN
-  /// fragments. Encrypt at rest; `retainUntil` is what a purge job keys on.
-  payload    Json
-  retainUntil DateTime?
-  receivedAt DateTime @default(now())
-
-  createdAt DateTime @default(now())
-
-  attempts WebhookAttempt[]
-
-  @@unique([provider, externalId])
-  @@index([provider, receivedAt])
-  @@index([retainUntil])
-}
-
-/// append-only — one row per processing attempt. The current state of a webhook
-/// is its latest attempt; earlier rows keep the full failure history that a
-/// funding incident actually needs.
-model WebhookAttempt {
-  id        String        @id @default(cuid())
-  attemptNo Int
-  outcome   WebhookOutcome
-  error     String?
-  startedAt DateTime      @default(now())
-  completedAt DateTime?
-
-  eventId String
-  event   WebhookEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@unique([eventId, attemptNo])
-  @@index([outcome, startedAt])
-}
-
 enum WebhookOutcome {
   SUCCEEDED
   RETRYABLE_FAILURE
   PERMANENT_FAILURE
 }
 
-/// An in-portal message to one user, per channel, read or unread.
-model Notification {
-  id      String              @id @default(cuid())
-  channel NotificationChannel
-  title   String
-  body    String
-  /// Null means unread — the unread badge is `readAt: null`, not a flag column.
-  readAt  DateTime?
-  /// Where the notification deep-links to, e.g. "/funding/withdrawals/abc".
-  actionUrl String?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, readAt])
-  @@index([userId, createdAt])
-  @@index([userId, channel, createdAt])
-}
-
-/// A support conversation opened by a client.
-model SupportTicket {
-  id        String         @id @default(cuid())
-  /// Human-quotable id shown to the client, e.g. "TKT-4F2A19".
-  reference String         @unique
-  subject   String
-  /// Free-text routing bucket, e.g. "Funding", "Platform". Not an enum: ops
-  /// re-cut these categories far more often than a migration is worth.
-  category  String
-  priority  TicketPriority @default(NORMAL)
-  status    TicketStatus   @default(OPEN)
-  /// Set when status reaches CLOSED.
-  closedAt  DateTime?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  messages SupportMessage[]
-
-  @@index([userId, createdAt])
-  @@index([status, priority, updatedAt])
-  @@index([status, createdAt])
-}
-
-/// One message on a support ticket, from either the client or a staff member.
-model SupportMessage {
-  id   String @id @default(cuid())
-  body String
-  /// TRUE when written by an agent. Denormalised from the author's role on
-  /// purpose: the thread must still render correctly years later even if the
-  /// author's roles have since changed.
-  isStaff Boolean @default(false)
-  /// Array of { fileKey, name, sizeBytes, contentType } — object-store keys,
-  /// never the file bytes.
-  attachments Json?
-
-  ticketId     String
-  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  authorUserId String?
-  author       User?          @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([ticketId, createdAt])
-  @@index([authorUserId, createdAt])
-}
-
-/// Who changed what, before and after.
-/// append-only — never updated, never deleted, no `updatedAt`.
-/// The row is written in the SAME database transaction as the change it
-/// describes, so an audit entry cannot exist without its change and a change
-/// cannot commit without its audit entry. It is not a background log.
-/// `actorUserId` is SetNull rather than Cascade: the trail must outlive the
-/// account, so deleting a user blanks the actor and keeps the history.
-/// NOTE ON before/after: these are generic pre/post images of any model, so they
-/// are the schema's real secret-leak surface. Write paths MUST redact
-/// passwordHash, tokenHash, secretRef and derivationRef, and should write an
-/// allowlisted subset of fields rather than a whole entity.
-model AuditLog {
-  id String @id @default(cuid())
-
-  /// Null for system actions — schedulers, webhook handlers, migrations.
-  actorUserId String?
-  actor       User?  @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-
-  /// Verb, e.g. "withdrawal.approved", "account.leverage_changed".
-  action     String
-  /// Prisma model name of the row that changed, e.g. "Withdrawal".
-  entityType String
-  entityId   String
-
-  /// Changed fields only, pre- and post-image. Null on create/delete
-  /// respectively. Secrets and password hashes are redacted before write.
-  before Json?
-  after  Json?
-
-  /// Request IP. Null for system actions, which have no request.
-  ip String?
-
-  createdAt DateTime @default(now())
-
-  @@index([actorUserId, createdAt])
-  @@index([entityType, entityId, createdAt])
-  @@index([action, createdAt])
-  @@index([createdAt])
-}
-
-/// One referred signup, linking the referrer to the user they brought in.
-model Referral {
-  id     String         @id @default(cuid())
-  /// The referrer's share code as it was used at signup, kept even if the
-  /// referrer later rotates their code.
-  code   String
-  status ReferralStatus @default(PENDING)
-
-  referrerUserId String
-  referrer       User   @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Cascade)
-  /// Unique: a user can be referred exactly once, ever. This is what stops
-  /// self-referral loops and double-payouts.
-  referredUserId String @unique
-  referred       User   @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([referrerUserId, createdAt])
-  @@index([code])
-  @@index([status, createdAt])
-}
-
-/// A marketing campaign that traffic can be attributed to.
-model Campaign {
-  id     String @id @default(cuid())
-  /// Matched against the inbound `utm_campaign`.
-  code   String @unique
-  name   String
-  /// utm_source, e.g. "google".
-  source String
-  /// utm_medium, e.g. "cpc".
-  medium String
-
-  startsAt DateTime
-  endsAt   DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  attributions Attribution[]
-
-  @@index([startsAt, endsAt])
-  @@index([source, medium])
-}
-
-/// One visitor's funnel: landed → registered → verified → funded → traded.
-/// Each stage is a nullable timestamp, so a stage is either dated or not
-/// reached; admin analytics reads conversion straight off these columns rather
-/// than re-deriving it by joining half the schema.
-model Attribution {
-  id String @id @default(cuid())
-
-  /// Null until the visitor registers — the row starts anonymous at landing.
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-  /// Null when the traffic carried no recognisable campaign (direct, organic).
-  campaignId String?
-  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-
-  landedAt       DateTime  @default(now())
-  registeredAt   DateTime?
-  verifiedAt     DateTime?
-  fundedAt       DateTime?
-  firstTradedAt  DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId])
-  @@index([campaignId, landedAt])
-  @@index([landedAt])
-  @@index([campaignId, registeredAt])
-  /// Cross-campaign funnel queries lead on the stage column, not on campaignId.
-  /// Without these the table this denormalises FOR is a full scan every time.
-  @@index([registeredAt])
-  @@index([verifiedAt])
-  @@index([fundedAt])
-  @@index([firstTradedAt])
-}
-
-
 enum ConsentAction {
   GRANTED
   REVOKED
-}
-
-/// A versioned agreement the client must accept — the client agreement, risk
-/// disclosure, privacy policy, PDS/target-market determination, marketing
-/// opt-in. Third-party vendor terms are ThirdPartyIntegration; this is ours.
-/// Without it, User.status PENDING -> ACTIVE recorded nothing about what was
-/// agreed at signup, which is the consent record a regulator asks for first.
-model LegalDocument {
-  id   String @id @default(cuid())
-  /// Stable key, e.g. "client-agreement", "risk-disclosure", "privacy-policy".
-  key  String
-  version String
-  title   String
-  /// Object-store key for the rendered document as served at this version.
-  bodyKey String?
-  effectiveFrom DateTime
-  /// Null while current. Set when a newer version takes over.
-  retiredAt     DateTime?
-  /// Whether acceptance is required to activate an account.
-  isMandatory   Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  acceptances LegalAcceptance[]
-
-  @@unique([key, version])
-  @@index([key, effectiveFrom])
-}
-
-/// append-only — one row per acceptance event. Never updated; a re-acceptance
-/// of a new version is a new row, and the old rows are the audit trail.
-model LegalAcceptance {
-  id      String        @id @default(cuid())
-  action  ConsentAction @default(GRANTED)
-  /// Denormalised so the evidence survives even if the document row is retired.
-  version String
-  acceptedAt DateTime @default(now())
-  ip         String?
-  userAgent  String?
-
-  documentId String
-  document   LegalDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  userId     String
-  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, acceptedAt])
-  @@index([documentId, acceptedAt])
 }

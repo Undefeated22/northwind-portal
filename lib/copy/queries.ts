@@ -33,6 +33,7 @@ export type ProviderCard = {
   quality: number;
   recoveryBps: number;
   equityCurve: number[];
+  equityCurveAt: number[];
 };
 
 export type ProviderSort = "quality" | "return" | "risk" | "drawdown" | "followers" | "newest";
@@ -51,9 +52,10 @@ function toCard(p: {
   const latest = p.performance[0];
   if (!latest) return null;
 
-  const curve = [...p.performance]
-    .sort((a, b) => a.asOf.getTime() - b.asOf.getTime())
-    .map((r) => Number(r.equityMinor) / 10 ** p.scale);
+  const ordered = [...p.performance].sort((a, b) => a.asOf.getTime() - b.asOf.getTime());
+  const curve = ordered.map((r) => Number(r.equityMinor) / 10 ** p.scale);
+  // Real observation dates, so the page never reads a clock during render.
+  const curveAt = ordered.map((r) => r.asOf.getTime());
 
   return {
     id: p.id,
@@ -76,6 +78,7 @@ function toCard(p: {
     quality: qualityScore(latest),
     recoveryBps: recoveryRatioBps(latest.returnBps, latest.maxDrawdownBps),
     equityCurve: curve,
+    equityCurveAt: curveAt,
   };
 }
 
@@ -166,7 +169,15 @@ export const getProvider = cache(async (slug: string) => {
     returnBps: Math.round(((last - first) / (first || 1)) * 10_000),
   }));
 
-  return { ...card, minAllocationMinor: p.minAllocationMinor, monthly };
+  // Peak-to-trough at every point. Computed here, not while rendering.
+  const drawdown: { t: number; v: number }[] = [];
+  let peak = card.equityCurve[0] ?? 0;
+  for (const [i, v] of card.equityCurve.entries()) {
+    if (v > peak) peak = v;
+    drawdown.push({ t: card.equityCurveAt[i], v: peak > 0 ? -((peak - v) / peak) * 100 : 0 });
+  }
+
+  return { ...card, minAllocationMinor: p.minAllocationMinor, monthly, drawdown };
 });
 
 /** Strategies the signed-in user copies. Scoped by owner, never by provider id. */

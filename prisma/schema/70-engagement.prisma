@@ -1,11 +1,241 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// ENGAGEMENT — the things that pull a client back into the portal: trading
-/// competitions and their leaderboards, marketing promotions, and the points
-/// economy (earn → spend on rewards). Conventions per 00-core.prisma.
+/// A time-boxed trading contest accounts compete in for a prize pool.
+model Competition {
+  id                 String                   @id @default(cuid())
+  name               String
+  slug               String                   @unique
+  status             CompetitionStatus        @default(DRAFT)
+  startsAt           DateTime
+  endsAt             DateTime
+  prizePoolMinor     BigInt                   @default(0)
+  currency           String                   @db.Char(3)
+  scale              Int                      @default(2)
+  rulesUrl           String?
+  scoringMethod      ScoringMethod            @default(RETURN)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  /// Public link to the full terms. The terms themselves are not our content.
+  cancellationReason String?
+  participants       CompetitionParticipant[]
+  prizes             CompetitionPrize[]
+  leaderboard        LeaderboardSnapshot[]
+
+  @@index([status, startsAt])
+  @@index([endsAt])
+}
+
+/// One trading account's entry in one competition, with its live standing.
+model CompetitionParticipant {
+  id            String                @id @default(cuid())
+  joinedAt      DateTime              @default(now())
+  /// Current placing, null until the first leaderboard run scores this entry.
+  rank          Int?
+  /// Score in basis points, so a percentage stays an integer: 12.34% is 1234.
+  scoreBps      Int                   @default(0)
+  pnlMinor      BigInt                @default(0)
+  volumeMinor   BigInt                @default(0)
+  currency      String                @db.Char(3)
+  scale         Int                   @default(2)
+  tradeCount    Int                   @default(0)
+  competitionId String
+  userId        String
+  accountId     String
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  account       TradingAccount        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  competition   Competition           @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  snapshots     LeaderboardSnapshot[]
+
+  @@unique([competitionId, accountId])
+  @@index([competitionId, rank])
+  @@index([userId, joinedAt])
+  @@index([accountId, joinedAt])
+}
+
+/// One payable slot in a competition's prize table, e.g. tier 1 = "$10,000".
+model CompetitionPrize {
+  id            String      @id @default(cuid())
+  /// 1 is first place. Lower is better.
+  tier          Int
+  label         String
+  amountMinor   BigInt
+  currency      String      @db.Char(3)
+  scale         Int         @default(2)
+  description   String?
+  competitionId String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+
+  @@unique([competitionId, tier])
+}
+
+/// append-only — one participant's standing frozen at one point in time.
+/// Rows are written by the scoring run and NEVER updated; the ranking history
+/// is the audit trail behind a prize payout, so it carries no `updatedAt`.
+model LeaderboardSnapshot {
+  id            String                 @id @default(cuid())
+  capturedAt    DateTime               @default(now())
+  rank          Int
+  scoreBps      Int
+  pnlMinor      BigInt
+  currency      String                 @db.Char(3)
+  scale         Int                    @default(2)
+  competitionId String
+  participantId String
+  createdAt     DateTime               @default(now())
+  competition   Competition            @relation(fields: [competitionId], references: [id])
+  participant   CompetitionParticipant @relation(fields: [participantId], references: [id])
+
+  @@index([competitionId, capturedAt, rank])
+  @@index([participantId, capturedAt])
+}
+
+/// A marketing campaign a client can opt into, e.g. a deposit bonus.
+model Promotion {
+  id           String                @id @default(cuid())
+  title        String
+  slug         String                @unique
+  status       PromotionStatus       @default(DRAFT)
+  /// One-line pitch for the card; `terms` is the long-form legal copy.
+  summary      String
+  terms        String
+  /// Object-store key for the hero image, not a URL — the CDN host can change.
+  heroImageKey String?
+  startsAt     DateTime
+  endsAt       DateTime?
+  /// Rule blob the eligibility checker evaluates (country, tier, min deposit).
+  /// Deliberately unstructured: these rules change per campaign.
+  eligibility  Json?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  enrollments  PromotionEnrollment[]
+
+  @@index([status, startsAt])
+  @@index([endsAt])
+}
+
+/// A user's opt-in to one promotion, and how far through it they are.
+model PromotionEnrollment {
+  id          String           @id @default(cuid())
+  enrolledAt  DateTime         @default(now())
+  status      EnrollmentStatus @default(ENROLLED)
+  promotionId String
+  userId      String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  promotion   Promotion        @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promotionId, userId])
+  @@index([promotionId, status])
+  @@index([userId, enrolledAt])
+}
+
+/// A grouping tab in the rewards store, e.g. "Trading Credit" or "Merch".
+model RewardCategory {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  /// Display order in the store nav. Lower sorts first.
+  ordinal   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rewards   Reward[]
+
+  @@index([ordinal])
+}
+
+/// A catalogue item in the rewards store, priced in points.
+model Reward {
+  id          String             @id @default(cuid())
+  title       String
+  slug        String             @unique
+  description String?
+  /// Object-store key, not a URL — see Promotion.heroImageKey.
+  imageKey    String?
+  kind        RewardKind
+  pointsCost  Int
+  /// Remaining units. Null means unlimited (a coupon code, a cashback credit).
+  stock       Int?
+  status      RewardStatus       @default(DRAFT)
+  categoryId  String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  category    RewardCategory     @relation(fields: [categoryId], references: [id])
+  redemptions RewardRedemption[]
+
+  @@index([categoryId, status])
+  @@index([status, pointsCost])
+}
+
+/// A user spending points on a reward, and the fulfilment of that claim.
+model RewardRedemption {
+  id          String         @id @default(cuid())
+  /// Copied from Reward.pointsCost at claim time — catalogue prices move.
+  pointsSpent Int
+  status      MovementStatus @default(PENDING)
+  fulfilledAt DateTime?
+  /// Ops note: tracking number, coupon code reference, or rejection reason.
+  notes       String?
+  userId      String
+  rewardId    String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  reward      Reward         @relation(fields: [rewardId], references: [id])
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([rewardId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// POINTS SCALE: points are whole-unit counters with NO sub-unit — one point is
+/// the smallest denomination that exists. `delta` is therefore a plain integer
+/// and not a scaled minor unit like every other value in this schema. It is
+/// widened to BigInt because an unredeemed balance is a monetary liability once
+/// RewardKind includes CASHBACK and DEPOSIT_GIFT, and int4 caps at 2.1bn.
+/// The points-to-currency rate lives on PointsPolicy, not in application code.
 ///
-/// A points balance is NEVER a column. It is `SUM(PointsEntry.delta)` for a
-/// user, exactly as an account balance is the sum of its ledger entries.
-/// ═══════════════════════════════════════════════════════════════════════════
+/// append-only — the points ledger. Every earn, spend, expiry and correction
+/// is one immutable signed row; a user's balance is SUM(delta) over these and
+/// is never stored as a mutable column. No `updatedAt`, rows are never edited.
+/// A mistake is corrected by appending an ADJUSTMENT, not by rewriting history.
+model PointsEntry {
+  id        String       @id @default(cuid())
+  /// Signed: positive earns, negative spends and expiries.
+  delta     BigInt
+  reason    PointsReason
+  /// When this earn lapses, if it does. Null never expires.
+  expiresAt DateTime?
+  /// Opaque id of whatever caused this row (a deposit, trade, redemption).
+  /// Untyped on purpose — a typed FK per source would be five nullable columns.
+  sourceRef String?
+  userId    String
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@index([sourceRef])
+}
+
+/// The conversion that turns points into money. Previously nowhere in the model,
+/// which meant the rate lived only in application code — for a value that is a
+/// liability on the balance sheet.
+model PointsPolicy {
+  id                        String    @id @default(cuid())
+  /// Points per one minor unit of `currency`. Integer ratio, never a float.
+  pointsPerMinorNumerator   BigInt
+  pointsPerMinorDenominator BigInt
+  currency                  String    @db.Char(3)
+  effectiveFrom             DateTime
+  effectiveTo               DateTime?
+  createdAt                 DateTime  @default(now())
+
+  @@index([effectiveFrom])
+}
 
 /// Lifecycle of a competition. ENDED and SETTLED are distinct on purpose:
 /// ENDED means the clock hit zero and scoring is frozen; SETTLED means the
@@ -73,285 +303,4 @@ enum PointsReason {
   REDEEMED
   EXPIRED
   ADJUSTMENT
-}
-
-/// A time-boxed trading contest accounts compete in for a prize pool.
-model Competition {
-  id     String            @id @default(cuid())
-  name   String
-  slug   String            @unique
-  status CompetitionStatus @default(DRAFT)
-
-  startsAt DateTime
-  endsAt   DateTime
-
-  prizePoolMinor BigInt @default(0)
-  currency       String @db.Char(3)
-  scale          Int    @default(2)
-
-  /// Public link to the full terms. The terms themselves are not our content.
-  cancellationReason String?
-  rulesUrl      String?
-  scoringMethod ScoringMethod @default(RETURN)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  participants CompetitionParticipant[]
-  prizes       CompetitionPrize[]
-  leaderboard  LeaderboardSnapshot[]
-
-  @@index([status, startsAt])
-  @@index([endsAt])
-}
-
-/// One trading account's entry in one competition, with its live standing.
-model CompetitionParticipant {
-  id       String   @id @default(cuid())
-  joinedAt DateTime @default(now())
-
-  /// Current placing, null until the first leaderboard run scores this entry.
-  rank Int?
-  /// Score in basis points, so a percentage stays an integer: 12.34% is 1234.
-  scoreBps Int @default(0)
-
-  pnlMinor    BigInt @default(0)
-  volumeMinor BigInt @default(0)
-  currency    String @db.Char(3)
-  scale       Int    @default(2)
-
-  tradeCount Int @default(0)
-
-  competitionId String
-  competition   Competition    @relation(fields: [competitionId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accountId     String
-  account       TradingAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  snapshots LeaderboardSnapshot[]
-
-  @@unique([competitionId, accountId])
-  @@index([competitionId, rank])
-  @@index([userId, joinedAt])
-  @@index([accountId, joinedAt])
-}
-
-/// One payable slot in a competition's prize table, e.g. tier 1 = "$10,000".
-model CompetitionPrize {
-  id    String @id @default(cuid())
-  /// 1 is first place. Lower is better.
-  tier  Int
-  label String
-
-  amountMinor BigInt
-  currency    String @db.Char(3)
-  scale       Int    @default(2)
-
-  description String?
-
-  competitionId String
-  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([competitionId, tier])
-}
-
-/// append-only — one participant's standing frozen at one point in time.
-/// Rows are written by the scoring run and NEVER updated; the ranking history
-/// is the audit trail behind a prize payout, so it carries no `updatedAt`.
-model LeaderboardSnapshot {
-  id         String   @id @default(cuid())
-  capturedAt DateTime @default(now())
-
-  rank     Int
-  scoreBps Int
-  pnlMinor BigInt
-  currency String @db.Char(3)
-  scale    Int    @default(2)
-
-  competitionId String
-  competition   Competition            @relation(fields: [competitionId], references: [id], onDelete: Restrict)
-  participantId String
-  participant   CompetitionParticipant @relation(fields: [participantId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@index([competitionId, capturedAt, rank])
-  @@index([participantId, capturedAt])
-}
-
-/// A marketing campaign a client can opt into, e.g. a deposit bonus.
-model Promotion {
-  id     String          @id @default(cuid())
-  title  String
-  slug   String          @unique
-  status PromotionStatus @default(DRAFT)
-
-  /// One-line pitch for the card; `terms` is the long-form legal copy.
-  summary      String
-  terms        String
-  /// Object-store key for the hero image, not a URL — the CDN host can change.
-  heroImageKey String?
-
-  startsAt DateTime
-  endsAt   DateTime?
-
-  /// Rule blob the eligibility checker evaluates (country, tier, min deposit).
-  /// Deliberately unstructured: these rules change per campaign.
-  eligibility Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  enrollments PromotionEnrollment[]
-
-  @@index([status, startsAt])
-  @@index([endsAt])
-}
-
-/// A user's opt-in to one promotion, and how far through it they are.
-model PromotionEnrollment {
-  id         String           @id @default(cuid())
-  enrolledAt DateTime         @default(now())
-  status     EnrollmentStatus @default(ENROLLED)
-
-  promotionId String
-  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([promotionId, userId])
-  @@index([promotionId, status])
-  @@index([userId, enrolledAt])
-}
-
-/// A grouping tab in the rewards store, e.g. "Trading Credit" or "Merch".
-model RewardCategory {
-  id      String @id @default(cuid())
-  name    String
-  slug    String @unique
-  /// Display order in the store nav. Lower sorts first.
-  ordinal Int    @default(0)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  rewards Reward[]
-
-  @@index([ordinal])
-}
-
-/// A catalogue item in the rewards store, priced in points.
-model Reward {
-  id          String @id @default(cuid())
-  title       String
-  slug        String @unique
-  description String?
-  /// Object-store key, not a URL — see Promotion.heroImageKey.
-  imageKey    String?
-
-  kind      RewardKind
-  pointsCost Int
-  /// Remaining units. Null means unlimited (a coupon code, a cashback credit).
-  stock     Int?
-  status    RewardStatus @default(DRAFT)
-
-  categoryId String
-  category   RewardCategory @relation(fields: [categoryId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  redemptions RewardRedemption[]
-
-  @@index([categoryId, status])
-  @@index([status, pointsCost])
-}
-
-/// A user spending points on a reward, and the fulfilment of that claim.
-model RewardRedemption {
-  id          String         @id @default(cuid())
-  /// Copied from Reward.pointsCost at claim time — catalogue prices move.
-  pointsSpent Int
-  status      MovementStatus @default(PENDING)
-  fulfilledAt DateTime?
-  /// Ops note: tracking number, coupon code reference, or rejection reason.
-  notes       String?
-
-  userId   String
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rewardId String
-  reward   Reward @relation(fields: [rewardId], references: [id])
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, createdAt])
-  @@index([rewardId, createdAt])
-  @@index([status, createdAt])
-}
-
-/// POINTS SCALE: points are whole-unit counters with NO sub-unit — one point is
-/// the smallest denomination that exists. `delta` is therefore a plain integer
-/// and not a scaled minor unit like every other value in this schema. It is
-/// widened to BigInt because an unredeemed balance is a monetary liability once
-/// RewardKind includes CASHBACK and DEPOSIT_GIFT, and int4 caps at 2.1bn.
-/// The points-to-currency rate lives on PointsPolicy, not in application code.
-///
-/// append-only — the points ledger. Every earn, spend, expiry and correction
-/// is one immutable signed row; a user's balance is SUM(delta) over these and
-/// is never stored as a mutable column. No `updatedAt`, rows are never edited.
-/// A mistake is corrected by appending an ADJUSTMENT, not by rewriting history.
-model PointsEntry {
-  id String @id @default(cuid())
-
-  /// Signed: positive earns, negative spends and expiries.
-  delta  BigInt
-  reason PointsReason
-
-  /// When this earn lapses, if it does. Null never expires.
-  expiresAt DateTime?
-  /// Opaque id of whatever caused this row (a deposit, trade, redemption).
-  /// Untyped on purpose — a typed FK per source would be five nullable columns.
-  sourceRef String?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, createdAt])
-  @@index([userId, expiresAt])
-  /// The nightly "expire everything due now" job leads on expiresAt.
-  @@index([expiresAt])
-  @@index([sourceRef])
-}
-
-
-/// The conversion that turns points into money. Previously nowhere in the model,
-/// which meant the rate lived only in application code — for a value that is a
-/// liability on the balance sheet.
-model PointsPolicy {
-  id String @id @default(cuid())
-
-  /// Points per one minor unit of `currency`. Integer ratio, never a float.
-  pointsPerMinorNumerator   BigInt
-  pointsPerMinorDenominator BigInt
-  currency String @db.Char(3)
-
-  effectiveFrom DateTime
-  effectiveTo   DateTime?
-
-  createdAt DateTime @default(now())
-
-  @@index([effectiveFrom])
 }

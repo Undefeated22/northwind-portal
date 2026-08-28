@@ -1,8 +1,217 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// IDENTITY — who a person is, how they prove it, and what they are allowed to
-/// do. Credentials themselves never live here: sessions store a hash, second
-/// factors store a reference. Conventions per 00-core.prisma.
-/// ═══════════════════════════════════════════════════════════════════════════
+/// The human behind a User: names, contact number, and the facts KYC checks against.
+model Profile {
+  id          String    @id @default(cuid())
+  givenName   String
+  familyName  String
+  /// What the portal greets them by. Falls back to givenName when unset.
+  displayName String?
+  /// E.164, e.g. "+61412345678".
+  phone       String?
+  /// Date only — a birthday must not shift with a timezone.
+  dateOfBirth DateTime? @db.Date
+  /// ISO 3166-1 alpha-2.
+  nationality String?   @db.Char(2)
+  userId      String    @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A postal address on file, for residency checks and statement delivery.
+model Address {
+  id         String      @id @default(cuid())
+  kind       AddressKind @default(RESIDENTIAL)
+  isPrimary  Boolean     @default(false)
+  line1      String
+  line2      String?
+  city       String
+  /// State / province / prefecture. Optional — plenty of countries have none.
+  region     String?
+  postalCode String?
+  /// ISO 3166-1 alpha-2.
+  country    String      @db.Char(2)
+  userId     String
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind], map: "Address_one_primary_per_kind", where: raw("\"isPrimary\""))
+  @@index([userId, kind])
+}
+
+/// A signed-in browser or app session, keyed by a hash of its opaque token.
+model Session {
+  id         String    @id @default(cuid())
+  /// SHA-256 of the opaque session token. The token itself is never stored,
+  /// logged, or returned — a leaked table row cannot be replayed as a login.
+  tokenHash  String    @unique
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  /// Set when the session is killed early; a live session has this null.
+  revokedAt  DateTime?
+  lastSeenAt DateTime  @default(now())
+  userId     String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+/// A second factor a user has enrolled. Holds a pointer to the secret, never the secret.
+model TwoFactorMethod {
+  id          String        @id @default(cuid())
+  kind        TwoFactorKind
+  /// Opaque handle into the secret store (e.g. "vault://totp/usr_abc123").
+  /// Not the shared secret, not the phone number, not reversible into either.
+  secretRef   String
+  /// Null until the user proves the factor works. Unconfirmed methods never count.
+  confirmedAt DateTime?
+  userId      String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+/// A device the user marked trusted, letting it skip the second factor until it expires.
+model TrustedDevice {
+  id                String    @id @default(cuid())
+  /// Hash of the device signals we fingerprint on. Opaque, not a raw UA string.
+  deviceFingerprint String
+  /// User-facing label, e.g. "MacBook — Sydney".
+  label             String?
+  lastUsedAt        DateTime?
+  expiresAt         DateTime
+  userId            String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceFingerprint])
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+/// append-only — an authentication or account-security event. Written once,
+/// never updated, never deleted: this is the record an investigation reads.
+model SecurityEvent {
+  id        String            @id @default(cuid())
+  kind      SecurityEventKind
+  ip        String?
+  userAgent String?
+  userId    String?
+  createdAt DateTime          @default(now())
+  user      User?             @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([kind, createdAt])
+}
+
+/// A named bundle of permissions (CLIENT, SUPPORT, COMPLIANCE, ADMIN).
+/// A row rather than an enum so what a role grants stays configurable.
+model Role {
+  id          String           @id @default(cuid())
+  /// Stable machine key, e.g. "COMPLIANCE". Referenced by code, not renamed.
+  key         String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+/// One capability a role may grant, e.g. "withdrawal.approve".
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  roles       RolePermission[]
+}
+
+/// Join — which permissions a role grants.
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+/// Join — which roles a user holds.
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+/// A staff member: the User they sign in as, plus their HR employee reference.
+model AdminUser {
+  id           String    @id @default(cuid())
+  /// The User this staff member signs in as. A real FK, Restrict: the row that
+  /// grants staff identity must not be able to point at a user that never
+  /// existed or has since been deleted.
+  userId       String    @unique
+  /// HR / directory reference, e.g. "EMP-0417".
+  employeeRef  String    @unique
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User      @relation(fields: [userId], references: [id])
+}
+
+/// A single-use, hashed, expiring token. Exists so that email verification,
+/// password reset and withdrawal confirmation each have somewhere to put a
+/// token HASH — the alternative is whoever implements them next inventing a
+/// column, which is exactly how a raw token ends up stored in plaintext.
+model VerificationToken {
+  id         String                   @id @default(cuid())
+  /// SHA-256 of the token. The token itself is emailed and never stored.
+  tokenHash  String                   @unique
+  purpose    VerificationTokenPurpose
+  expiresAt  DateTime
+  /// Set the moment it is spent. A token with this set is dead regardless of expiry.
+  consumedAt DateTime?
+  ip         String?
+  userId     String
+  createdAt  DateTime                 @default(now())
+  user       User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
+/// One row per recovery code, not one row per set. A set of ten codes is ten
+/// independently-hashed single-use values; a single `secretRef` on
+/// TwoFactorMethod cannot track which have been spent, so a used code stayed
+/// valid forever.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  /// SHA-256 of one code. Never the code.
+  codeHash  String    @unique
+  usedAt    DateTime?
+  userId    String
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
 
 /// What an address is used for.
 enum AddressKind {
@@ -48,262 +257,4 @@ enum VerificationTokenPurpose {
   PASSWORD_RESET
   EMAIL_CHANGE
   WITHDRAWAL_CONFIRMATION
-}
-
-/// The human behind a User: names, contact number, and the facts KYC checks against.
-model Profile {
-  id String @id @default(cuid())
-
-  givenName   String
-  familyName  String
-  /// What the portal greets them by. Falls back to givenName when unset.
-  displayName String?
-  /// E.164, e.g. "+61412345678".
-  phone       String?
-  /// Date only — a birthday must not shift with a timezone.
-  dateOfBirth DateTime? @db.Date
-  /// ISO 3166-1 alpha-2.
-  nationality String?   @db.Char(2)
-
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-/// A postal address on file, for residency checks and statement delivery.
-model Address {
-  id String @id @default(cuid())
-
-  kind      AddressKind @default(RESIDENTIAL)
-  isPrimary Boolean     @default(false)
-
-  line1      String
-  line2      String?
-  city       String
-  /// State / province / prefecture. Optional — plenty of countries have none.
-  region     String?
-  postalCode String?
-  /// ISO 3166-1 alpha-2.
-  country    String  @db.Char(2)
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, kind])
-}
-
-/// A signed-in browser or app session, keyed by a hash of its opaque token.
-model Session {
-  id String @id @default(cuid())
-
-  /// SHA-256 of the opaque session token. The token itself is never stored,
-  /// logged, or returned — a leaked table row cannot be replayed as a login.
-  tokenHash String @unique
-
-  ip         String?
-  userAgent  String?
-  expiresAt  DateTime
-  /// Set when the session is killed early; a live session has this null.
-  revokedAt  DateTime?
-  lastSeenAt DateTime  @default(now())
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, expiresAt])
-}
-
-/// A second factor a user has enrolled. Holds a pointer to the secret, never the secret.
-model TwoFactorMethod {
-  id String @id @default(cuid())
-
-  kind TwoFactorKind
-  /// Opaque handle into the secret store (e.g. "vault://totp/usr_abc123").
-  /// Not the shared secret, not the phone number, not reversible into either.
-  secretRef String
-  /// Null until the user proves the factor works. Unconfirmed methods never count.
-  confirmedAt DateTime?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([userId, kind])
-}
-
-/// A device the user marked trusted, letting it skip the second factor until it expires.
-model TrustedDevice {
-  id String @id @default(cuid())
-
-  /// Hash of the device signals we fingerprint on. Opaque, not a raw UA string.
-  deviceFingerprint String
-  /// User-facing label, e.g. "MacBook — Sydney".
-  label             String?
-  lastUsedAt        DateTime?
-  expiresAt         DateTime
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// One row per device per user — re-trusting extends the existing row.
-  @@unique([userId, deviceFingerprint])
-  @@index([userId, expiresAt])
-  /// Standalone, for the same reason as Session — the sweep is global.
-  @@index([expiresAt])
-}
-
-/// append-only — an authentication or account-security event. Written once,
-/// never updated, never deleted: this is the record an investigation reads.
-model SecurityEvent {
-  id String @id @default(cuid())
-
-  kind      SecurityEventKind
-  ip        String?
-  userAgent String?
-
-  userId String?
-  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, createdAt])
-  @@index([kind, createdAt])
-}
-
-/// A named bundle of permissions (CLIENT, SUPPORT, COMPLIANCE, ADMIN).
-/// A row rather than an enum so what a role grants stays configurable.
-model Role {
-  id String @id @default(cuid())
-
-  /// Stable machine key, e.g. "COMPLIANCE". Referenced by code, not renamed.
-  key         String  @unique
-  description String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  permissions RolePermission[]
-  users       UserRole[]
-}
-
-/// One capability a role may grant, e.g. "withdrawal.approve".
-model Permission {
-  id String @id @default(cuid())
-
-  key         String  @unique
-  description String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  roles RolePermission[]
-}
-
-/// Join — which permissions a role grants.
-model RolePermission {
-  id String @id @default(cuid())
-
-  roleId String
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  permissionId String
-  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([roleId, permissionId])
-  @@index([permissionId])
-}
-
-/// Join — which roles a user holds.
-model UserRole {
-  id String @id @default(cuid())
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  roleId String
-  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([userId, roleId])
-  @@index([roleId])
-}
-
-/// A staff member: the User they sign in as, plus their HR employee reference.
-model AdminUser {
-  id String @id @default(cuid())
-
-  /// The User this staff member signs in as. A real FK, Restrict: the row that
-  /// grants staff identity must not be able to point at a user that never
-  /// existed or has since been deleted.
-  userId String @unique
-  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
-
-  /// HR / directory reference, e.g. "EMP-0417".
-  employeeRef  String    @unique
-  lastActiveAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-
-/// A single-use, hashed, expiring token. Exists so that email verification,
-/// password reset and withdrawal confirmation each have somewhere to put a
-/// token HASH — the alternative is whoever implements them next inventing a
-/// column, which is exactly how a raw token ends up stored in plaintext.
-model VerificationToken {
-  id String @id @default(cuid())
-
-  /// SHA-256 of the token. The token itself is emailed and never stored.
-  tokenHash String                   @unique
-  purpose   VerificationTokenPurpose
-  expiresAt DateTime
-  /// Set the moment it is spent. A token with this set is dead regardless of expiry.
-  consumedAt DateTime?
-  ip         String?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, purpose])
-  @@index([expiresAt])
-}
-
-/// One row per recovery code, not one row per set. A set of ten codes is ten
-/// independently-hashed single-use values; a single `secretRef` on
-/// TwoFactorMethod cannot track which have been spent, so a used code stayed
-/// valid forever.
-model RecoveryCode {
-  id String @id @default(cuid())
-
-  /// SHA-256 of one code. Never the code.
-  codeHash String    @unique
-  usedAt   DateTime?
-
-  userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt DateTime @default(now())
-
-  @@index([userId, usedAt])
 }

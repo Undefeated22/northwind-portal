@@ -1,16 +1,160 @@
-/// ═══════════════════════════════════════════════════════════════════════════
-/// MARKETS — instruments, market data, and the order → trade → position chain.
-///
-/// SCALE RULES for this domain:
-///   • prices   `*PriceMinor BigInt` / `*Minor BigInt` read at the owning
-///              Instrument's `priceScale` (EURUSD @ 5 dp → 108_432 = 1.08432).
-///   • volumes  `*VolumeMinor BigInt` read at the Instrument's `volumeScale`
-///              (lots @ 2 dp → 150 = 1.50 lots).
-///   • money    realised cash amounts (commission, swap, PnL, margin) carry
-///              their own `currency` + `scale` on the row, per core convention.
-///   A price/volume never carries a currency of its own — it is denominated by
-///   the instrument that owns it.
-/// ═══════════════════════════════════════════════════════════════════════════
+/// A tradable symbol and the scales + size limits every price and volume in this domain is read against.
+model Instrument {
+  id              String           @id @default(cuid())
+  symbol          String           @unique
+  displayName     String
+  assetClass      AssetClass
+  baseCurrency    String           @db.Char(3)
+  quoteCurrency   String           @db.Char(3)
+  /// Decimal places for every `*PriceMinor` on this instrument. 5 → 1.08432.
+  priceScale      Int              @default(5)
+  /// Decimal places for every `*VolumeMinor` on this instrument. 2 → 1.50 lots.
+  volumeScale     Int              @default(2)
+  /// Base-currency units per 1.0 lot, e.g. 100000 for standard FX.
+  contractSize    BigInt
+  minVolumeMinor  BigInt
+  maxVolumeMinor  BigInt
+  stepVolumeMinor BigInt
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  candles         Candle[]
+  analyses        MarketAnalysis[]
+  orders          Order[]
+  positions       Position[]
+  quotes          Quote[]
+  trades          Trade[]
+
+  @@index([assetClass, isActive])
+  @@index([isActive])
+}
+
+/// A single top-of-book bid/ask tick as observed from the price feed.
+/// append-only — a tick is never updated or corrected in place; a bad feed
+/// is superseded by a newer tick, so this table carries no `updatedAt`.
+model Quote {
+  id           String     @id @default(cuid())
+  instrumentId String
+  bidMinor     BigInt
+  askMinor     BigInt
+  /// Feed timestamp, not ingest time — the two drift and only this one is tradable.
+  observedAt   DateTime
+  createdAt    DateTime   @default(now())
+  instrument   Instrument @relation(fields: [instrumentId], references: [id])
+
+  @@index([instrumentId, observedAt])
+}
+
+/// One OHLC bar for an instrument at one timeframe, keyed by the bar's open time.
+/// append-only — a closed bar is immutable; the in-flight bar is derived from
+/// Quote at read time rather than being rewritten here, so there is no `updatedAt`.
+model Candle {
+  id           String     @id @default(cuid())
+  instrumentId String
+  timeframe    Timeframe
+  openMinor    BigInt
+  highMinor    BigInt
+  lowMinor     BigInt
+  closeMinor   BigInt
+  /// Raw tick count for the bar — a counter, not a lot volume, so it has no scale.
+  volume       BigInt     @default(0)
+  openedAt     DateTime
+  createdAt    DateTime   @default(now())
+  instrument   Instrument @relation(fields: [instrumentId], references: [id])
+
+  @@unique([instrumentId, timeframe, openedAt])
+  @@index([timeframe, openedAt])
+}
+
+/// An instruction to trade: what the account asked for and how far it has been filled.
+model Order {
+  id                   String         @id @default(cuid())
+  accountId            String
+  instrumentId         String
+  side                 OrderSide
+  type                 OrderType
+  status               OrderStatus    @default(ACCEPTED)
+  requestedVolumeMinor BigInt
+  filledVolumeMinor    BigInt         @default(0)
+  limitPriceMinor      BigInt?
+  stopPriceMinor       BigInt?
+  stopLossMinor        BigInt?
+  takeProfitMinor      BigInt?
+  placedAt             DateTime       @default(now())
+  /// Set once the order reaches a terminal status. Not a soft delete — status owns lifecycle.
+  closedAt             DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  /// When a DAY/GTD order lapses. Without this nothing in the schema decided
+  /// when OrderStatus.EXPIRED happens.
+  expiresAt            DateTime?
+  /// How long the order stays working. GTC orders leave expiresAt null.
+  timeInForce          TimeInForce    @default(GTC)
+  account              TradingAccount @relation(fields: [accountId], references: [id])
+  instrument           Instrument     @relation(fields: [instrumentId], references: [id])
+  trades               Trade[]
+
+  @@index([accountId, status])
+  @@index([accountId, placedAt])
+  @@index([instrumentId, status])
+}
+
+/// One execution (full or partial fill) of an Order at a real price, with its cash costs.
+/// append-only — an execution is a historical fact; a mistaken fill is reversed
+/// by a compensating Trade, never edited, so this table carries no `updatedAt`.
+model Trade {
+  id                  String         @id @default(cuid())
+  accountId           String
+  orderId             String
+  instrumentId        String
+  executedVolumeMinor BigInt
+  executedPriceMinor  BigInt
+  /// Cash costs, in the account's currency — negative is a charge to the client.
+  commissionMinor     BigInt         @default(0)
+  swapMinor           BigInt         @default(0)
+  currency            String         @db.Char(3)
+  scale               Int            @default(2)
+  executedAt          DateTime
+  createdAt           DateTime       @default(now())
+  account             TradingAccount @relation(fields: [accountId], references: [id])
+  instrument          Instrument     @relation(fields: [instrumentId], references: [id])
+  order               Order          @relation(fields: [orderId], references: [id])
+
+  @@index([accountId, executedAt])
+  @@index([orderId])
+  @@index([instrumentId, executedAt])
+}
+
+/// Current net exposure per account+instrument: the risk the account is actually carrying.
+/// Deliberately NOT an order — an Order is the instruction (what was asked for,
+/// how much filled), a Position is the aggregate consequence of its Trades
+/// (net size, average price, live P&L, margin held). Many orders and trades
+/// collapse into one position; deriving this on every read is what a margin
+/// engine cannot afford.
+model Position {
+  id                 String         @id @default(cuid())
+  accountId          String
+  instrumentId       String
+  /// Signed: positive is long, negative is short. Zero means flat and closable.
+  netVolumeMinor     BigInt
+  averagePriceMinor  BigInt
+  /// Marked to market, in the account's currency. Signed.
+  unrealisedPnlMinor BigInt         @default(0)
+  marginMinor        BigInt         @default(0)
+  currency           String         @db.Char(3)
+  scale              Int            @default(2)
+  openedAt           DateTime       @default(now())
+  /// Null while open. Closed rows are kept as history, never deleted.
+  closedAt           DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  account            TradingAccount @relation(fields: [accountId], references: [id])
+  instrument         Instrument     @relation(fields: [instrumentId], references: [id])
+
+  @@index([accountId, closedAt])
+  @@index([instrumentId, closedAt])
+  @@index([accountId, openedAt])
+}
 
 enum AssetClass {
   FX
@@ -64,197 +208,4 @@ enum OrderStatus {
   CANCELLED
   REJECTED
   EXPIRED
-}
-
-/// A tradable symbol and the scales + size limits every price and volume in this domain is read against.
-model Instrument {
-  id          String     @id @default(cuid())
-  symbol      String     @unique
-  displayName String
-  assetClass  AssetClass
-
-  baseCurrency  String @db.Char(3)
-  quoteCurrency String @db.Char(3)
-
-  /// Decimal places for every `*PriceMinor` on this instrument. 5 → 1.08432.
-  priceScale Int @default(5)
-  /// Decimal places for every `*VolumeMinor` on this instrument. 2 → 1.50 lots.
-  volumeScale Int @default(2)
-  /// Base-currency units per 1.0 lot, e.g. 100000 for standard FX.
-  contractSize BigInt
-
-  minVolumeMinor  BigInt
-  maxVolumeMinor  BigInt
-  stepVolumeMinor BigInt
-
-  isActive Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // ── back-refs ────────────────────────────────────────────────────────
-  quotes    Quote[]
-  candles   Candle[]
-  orders    Order[]
-  trades    Trade[]
-  positions   Position[]
-  analyses    MarketAnalysis[]
-
-  @@index([assetClass, isActive])
-  @@index([isActive])
-}
-
-/// A single top-of-book bid/ask tick as observed from the price feed.
-/// append-only — a tick is never updated or corrected in place; a bad feed
-/// is superseded by a newer tick, so this table carries no `updatedAt`.
-model Quote {
-  id String @id @default(cuid())
-
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id])
-
-  bidMinor BigInt
-  askMinor BigInt
-
-  /// Feed timestamp, not ingest time — the two drift and only this one is tradable.
-  observedAt DateTime
-  createdAt  DateTime @default(now())
-
-  @@index([instrumentId, observedAt])
-}
-
-/// One OHLC bar for an instrument at one timeframe, keyed by the bar's open time.
-/// append-only — a closed bar is immutable; the in-flight bar is derived from
-/// Quote at read time rather than being rewritten here, so there is no `updatedAt`.
-model Candle {
-  id String @id @default(cuid())
-
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id])
-
-  timeframe Timeframe
-
-  openMinor  BigInt
-  highMinor  BigInt
-  lowMinor   BigInt
-  closeMinor BigInt
-  /// Raw tick count for the bar — a counter, not a lot volume, so it has no scale.
-  volume BigInt @default(0)
-
-  openedAt  DateTime
-  createdAt DateTime @default(now())
-
-  @@unique([instrumentId, timeframe, openedAt])
-  @@index([timeframe, openedAt])
-}
-
-/// An instruction to trade: what the account asked for and how far it has been filled.
-model Order {
-  id String @id @default(cuid())
-
-  accountId String
-  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
-
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id])
-
-  side   OrderSide
-  type   OrderType
-  status OrderStatus @default(ACCEPTED)
-  /// How long the order stays working. GTC orders leave expiresAt null.
-  timeInForce TimeInForce @default(GTC)
-  /// When a DAY/GTD order lapses. Without this nothing in the schema decided
-  /// when OrderStatus.EXPIRED happens.
-  expiresAt   DateTime?
-
-  requestedVolumeMinor BigInt
-  filledVolumeMinor    BigInt @default(0)
-
-  limitPriceMinor  BigInt?
-  stopPriceMinor   BigInt?
-  stopLossMinor    BigInt?
-  takeProfitMinor  BigInt?
-
-  placedAt DateTime @default(now())
-  /// Set once the order reaches a terminal status. Not a soft delete — status owns lifecycle.
-  closedAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // ── back-refs ────────────────────────────────────────────────────────
-  trades Trade[]
-
-  @@index([accountId, status])
-  @@index([accountId, placedAt])
-  @@index([instrumentId, status])
-}
-
-/// One execution (full or partial fill) of an Order at a real price, with its cash costs.
-/// append-only — an execution is a historical fact; a mistaken fill is reversed
-/// by a compensating Trade, never edited, so this table carries no `updatedAt`.
-model Trade {
-  id String @id @default(cuid())
-
-  accountId String
-  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
-
-  orderId String
-  order   Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
-
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id])
-
-  executedVolumeMinor BigInt
-  executedPriceMinor  BigInt
-
-  /// Cash costs, in the account's currency — negative is a charge to the client.
-  commissionMinor BigInt @default(0)
-  swapMinor       BigInt @default(0)
-  currency        String @db.Char(3)
-  scale           Int    @default(2)
-
-  executedAt DateTime
-  createdAt  DateTime @default(now())
-
-  @@index([accountId, executedAt])
-  @@index([orderId])
-  @@index([instrumentId, executedAt])
-}
-
-/// Current net exposure per account+instrument: the risk the account is actually carrying.
-/// Deliberately NOT an order — an Order is the instruction (what was asked for,
-/// how much filled), a Position is the aggregate consequence of its Trades
-/// (net size, average price, live P&L, margin held). Many orders and trades
-/// collapse into one position; deriving this on every read is what a margin
-/// engine cannot afford.
-model Position {
-  id String @id @default(cuid())
-
-  accountId String
-  account   TradingAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
-
-  instrumentId String
-  instrument   Instrument @relation(fields: [instrumentId], references: [id])
-
-  /// Signed: positive is long, negative is short. Zero means flat and closable.
-  netVolumeMinor    BigInt
-  averagePriceMinor BigInt
-
-  /// Marked to market, in the account's currency. Signed.
-  unrealisedPnlMinor BigInt @default(0)
-  marginMinor        BigInt @default(0)
-  currency           String @db.Char(3)
-  scale              Int    @default(2)
-
-  openedAt DateTime @default(now())
-  /// Null while open. Closed rows are kept as history, never deleted.
-  closedAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([accountId, closedAt])
-  @@index([instrumentId, closedAt])
-  @@index([accountId, openedAt])
 }
