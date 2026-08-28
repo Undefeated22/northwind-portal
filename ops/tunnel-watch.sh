@@ -20,6 +20,15 @@ CONTAINER="portal-tunnel"
 IMAGE="cloudflare/cloudflared:latest"
 PORT=3300
 INTERVAL="${INTERVAL:-60}"
+# cloudflared prefers QUIC on UDP 7844. On this network that times out
+# ("no recent network activity") and the tunnel flaps every few minutes.
+# http2 uses TCP 7844, which gets through. Override with PROTOCOL=quic to
+# compare on a network where UDP is clean.
+PROTOCOL="${PROTOCOL:-http2}"
+# This host's IPv6 route to the edge times out (dial tcp [2606:4700:...]:7844),
+# so cloudflared burns three attempts before falling back and comes up with one
+# connection instead of four. Ask for IPv4 directly.
+EDGE_IP="${EDGE_IP:-4}"
 
 say() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 
@@ -47,7 +56,8 @@ start_app() {
 new_tunnel() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1
   docker run -d --name "$CONTAINER" --network host "$IMAGE" \
-    tunnel --url "http://localhost:$PORT" --no-autoupdate >/dev/null || {
+    tunnel --url "http://localhost:$PORT" --protocol "$PROTOCOL" \
+    --edge-ip-version "$EDGE_IP" --no-autoupdate >/dev/null || {
       say "docker run failed"; return 1; }
 
   local url=""
@@ -72,14 +82,38 @@ new_tunnel() {
   return 1
 }
 
+# A single failed probe is not a dead tunnel. Cloudflare's edge needs ~20s to
+# route a NEWLY created quick tunnel, so replacing on one failure is how you get
+# a churn loop: replace -> next check hits the propagation window -> replace
+# again, burning a fresh URL every cycle. Require several consecutive failures,
+# and leave a new tunnel alone while it settles.
+FAILS=0
+THRESHOLD="${THRESHOLD:-3}"
+COOLDOWN="${COOLDOWN:-120}"
+
 check() {
   app_up || start_app || return
-  if link_up; then return; fi
-  say "link is down — replacing the tunnel"
-  new_tunnel
+
+  if link_up; then
+    [ "$FAILS" -gt 0 ] && say "link recovered on its own after $FAILS failed check(s)"
+    FAILS=0
+    return
+  fi
+
+  FAILS=$((FAILS + 1))
+  say "link check failed ($FAILS/$THRESHOLD)"
+  [ "$FAILS" -ge "$THRESHOLD" ] || return
+
+  say "replacing the tunnel"
+  if new_tunnel; then
+    FAILS=0
+    # Do not probe the new tunnel until the edge has had time to pick it up.
+    say "settling for ${COOLDOWN}s before the next check"
+    sleep "$COOLDOWN"
+  fi
 }
 
-if [ "${1:-}" = "once" ]; then check; exit 0; fi
+if [ "${1:-}" = "once" ]; then THRESHOLD=1; check; exit 0; fi
 
-say "watchdog started (checking every ${INTERVAL}s)"
+say "watchdog started (every ${INTERVAL}s, replace after $THRESHOLD consecutive failures)"
 while true; do check; sleep "$INTERVAL"; done

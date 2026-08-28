@@ -67,7 +67,8 @@ YAML
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
     docker run -d --name "$CONTAINER" --restart unless-stopped --network host \
       -v "$CONF:/home/nonroot/.cloudflared" "$IMAGE" \
-      tunnel --no-autoupdate --config /home/nonroot/.cloudflared/config.yml run "$NAME"
+      tunnel --no-autoupdate --protocol "${PROTOCOL:-http2}" \
+      --config /home/nonroot/.cloudflared/config.yml run "$NAME"
     echo "Started. The app must be running on :$PORT with TUNNEL_HOSTNAME=$HOST"
     echo "  (without it, Server Actions fail the Origin check and sign-in breaks)"
     ;;
