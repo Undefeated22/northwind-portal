@@ -7,7 +7,19 @@ import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-
 import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/lib/format";
 
-const WATCH = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD", "US500", "UKOIL"];
+/**
+ * Market watch is derived from the instruments this broker actually offers, not
+ * a hardcoded list. It previously quoted GBPUSD and USDJPY, neither of which is
+ * an Instrument — so a client read a live bid and spread for a symbol the order
+ * ticket would not offer and the server would refuse.
+ *
+ * EURUSD leads when present because it anchors the chart; the rest follow in
+ * symbol order.
+ */
+function watchOrder(symbols: string[]): string[] {
+  const rest = symbols.filter((s) => s !== "EURUSD").sort();
+  return symbols.includes("EURUSD") ? ["EURUSD", ...rest] : rest;
+}
 
 const price = (minor: bigint, digits = 2) =>
   (Number(minor) / 10 ** digits).toFixed(digits);
@@ -21,20 +33,19 @@ const price = (minor: bigint, digits = 2) =>
  * binding change rather than a rewrite.
  */
 export async function WebTraderTool() {
-  const [quotes, portfolio, tradable] = await Promise.all([
-    mockMarketDataProvider.getQuotes(WATCH),
+  // The book first: everything else on this screen is scoped to what it holds.
+  const tradable = await db.instrument.findMany({
+    where: { isActive: true },
+    orderBy: { symbol: "asc" },
+    select: {
+      symbol: true, priceScale: true, volumeScale: true, contractSize: true,
+      minVolumeMinor: true, maxVolumeMinor: true, stepVolumeMinor: true, quoteCurrency: true,
+    },
+  });
+
+  const [quotes, portfolio] = await Promise.all([
+    mockMarketDataProvider.getQuotes(watchOrder(tradable.map((i) => i.symbol))),
     getPortfolio(),
-    // Only instruments that actually exist here can be ordered. The watch list
-    // is wider than the book, and a ticket offering a symbol the server would
-    // refuse is a control that ships broken.
-    db.instrument.findMany({
-      where: { isActive: true },
-      orderBy: { symbol: "asc" },
-      select: {
-        symbol: true, priceScale: true, volumeScale: true, contractSize: true,
-        minVolumeMinor: true, maxVolumeMinor: true, stepVolumeMinor: true, quoteCurrency: true,
-      },
-    }),
   ]);
 
   const primary = quotes[0];
