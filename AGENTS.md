@@ -281,6 +281,37 @@ whatever is switched on for them, in the order set there.
 - Never nest `<Button>` around `<Link>` — use `LinkButton`.
 - Empty states distinguish *no records* from *no matches* and always offer a next step.
 
+## Order placement
+`lib/trading/margin.ts` and `lib/trading/position.ts` are pure and hold every
+number that matters; `lib/trading/actions.ts` only persists what they decide.
+That split is why `checks/order.mts` can exercise the money path without a
+database.
+
+- **Netting, not hedging.** One position per instrument per account, signed
+  volume. Adding weights the average by size; a partial close keeps the original
+  basis on the remainder, because re-averaging there would rewrite the cost of
+  volume that never traded; crossing through flat realises only the part that
+  actually closed.
+- **Margin rounds away from zero, P&L truncates toward it.** The book is never
+  short a cent and the client is never credited one that was not earned.
+- **Buy fills at the ask, sell at the bid.** Quoting both at the mid would
+  understate every entry by half the spread.
+- **Ownership, size and margin are re-checked inside the transaction.** An
+  accountId from the browser is never assumed to be the caller's, and a margin
+  check made before the transaction can be raced by a concurrent order.
+- **Only orders that increase exposure face the margin test.** Closing or
+  reducing frees margin; refusing those would trap a client in a position.
+- **A pending order is recorded WORKING and never filled.** Nothing here watches
+  the tape, and writing a fill that did not happen is the lie this repo does not
+  tell.
+- **No FX.** An instrument whose quote currency is not the account's is refused
+  rather than converted — `FxRate` is empty and an invented rate is a real loss.
+  A quote whose scale disagrees with the instrument is refused too; assuming one
+  is a ten-fold mispricing.
+- `contractSize` is per asset class, not a constant. It was 100,000 for every
+  instrument, which made one lot of gold 100,000 ounces and put the minimum
+  order beyond any account's margin, so every non-FX order was refused.
+
 ## The demo link
 `ops/tunnel-watch.sh` keeps a public link alive against a Cloudflare **quick**
 tunnel. Quick tunnels get a random hostname and die on their own — one lasted

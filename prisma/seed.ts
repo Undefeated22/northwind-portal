@@ -100,14 +100,19 @@ async function main() {
   });
 
   // ── instruments ────────────────────────────────────────────────────────
+  // contractSize is base-currency units per 1.0 lot, and it is NOT the same
+  // across asset classes. Using the FX figure everywhere made one lot of gold
+  // 100,000 ounces and one lot of Bitcoin 100,000 coins, so the smallest
+  // allowed order demanded more margin than any account holds and every
+  // non-FX order was refused. These are the conventional contract sizes.
   const instruments = await Promise.all(
     [
-      ["EURUSD", "Euro / US Dollar", "FX", "EUR", "USD", 5],
-      ["XAUUSD", "Gold / US Dollar", "METALS", "XAU", "USD", 2],
-      ["US500", "US 500 Index", "INDICES", "USD", "USD", 2],
-      ["BTCUSD", "Bitcoin / US Dollar", "CRYPTO", "BTC", "USD", 2],
-      ["UKOIL", "Brent Crude Oil", "ENERGY", "GBP", "USD", 2],
-    ].map(([symbol, displayName, assetClass, base, quote, priceScale]) =>
+      ["EURUSD", "Euro / US Dollar", "FX", "EUR", "USD", 5, 100_000n],
+      ["XAUUSD", "Gold / US Dollar", "METALS", "XAU", "USD", 2, 100n],
+      ["US500", "US 500 Index", "INDICES", "USD", "USD", 2, 10n],
+      ["BTCUSD", "Bitcoin / US Dollar", "CRYPTO", "BTC", "USD", 2, 1n],
+      ["UKOIL", "Brent Crude Oil", "ENERGY", "GBP", "USD", 2, 1_000n],
+    ].map(([symbol, displayName, assetClass, base, quote, priceScale, contractSize]) =>
       db.instrument.create({
         data: {
           symbol: symbol as string,
@@ -117,7 +122,7 @@ async function main() {
           quoteCurrency: quote as string,
           priceScale: priceScale as number,
           volumeScale: 2,
-          contractSize: 100_000n,
+          contractSize: contractSize as bigint,
           minVolumeMinor: 1n,
           maxVolumeMinor: 10_000n,
           stepVolumeMinor: 1n,

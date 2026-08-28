@@ -1,12 +1,11 @@
-import { CandlestickChart, TrendingUp, TrendingDown } from "lucide-react";
+import { CandlestickChart } from "lucide-react";
 import { mockMarketDataProvider } from "@/lib/providers/market-data";
-import { mockBrokerProvider } from "@/lib/providers/broker";
+import { db } from "@/lib/db";
 import { getPortfolio } from "@/lib/auth/dal";
 import { ToolPanel } from "../provider-frame";
+import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { formatAmount } from "@/lib/format";
-import { cn } from "@/lib/cn";
 
 const WATCH = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD", "US500", "UKOIL"];
 
@@ -22,9 +21,20 @@ const price = (minor: bigint, digits = 2) =>
  * binding change rather than a rewrite.
  */
 export async function WebTraderTool() {
-  const [quotes, portfolio] = await Promise.all([
+  const [quotes, portfolio, tradable] = await Promise.all([
     mockMarketDataProvider.getQuotes(WATCH),
     getPortfolio(),
+    // Only instruments that actually exist here can be ordered. The watch list
+    // is wider than the book, and a ticket offering a symbol the server would
+    // refuse is a control that ships broken.
+    db.instrument.findMany({
+      where: { isActive: true },
+      orderBy: { symbol: "asc" },
+      select: {
+        symbol: true, priceScale: true, volumeScale: true, contractSize: true,
+        minVolumeMinor: true, maxVolumeMinor: true, stepVolumeMinor: true, quoteCurrency: true,
+      },
+    }),
   ]);
 
   const primary = quotes[0];
@@ -35,8 +45,41 @@ export async function WebTraderTool() {
     new Date(Date.UTC(2026, 7, 27)),
     { limit: 120 },
   );
-  const closes = candles.bars.map((b) => Number(b.close) / 10 ** candles.digits);
   const account = portfolio.accounts[0];
+
+  // BigInt and the account rows are reshaped into strings here: this data
+  // crosses into a client component, and the ticket re-does the margin
+  // arithmetic in integers on the far side.
+  const tradableQuotes = new Map(quotes.map((q) => [q.symbol, q]));
+  const ticketInstruments: TicketInstrument[] = tradable
+    .filter((i) => tradableQuotes.has(i.symbol))
+    .map((i) => {
+      const q = tradableQuotes.get(i.symbol)!;
+      return {
+        symbol: i.symbol,
+        priceScale: i.priceScale,
+        volumeScale: i.volumeScale,
+        contractSize: i.contractSize.toString(),
+        minVolumeMinor: i.minVolumeMinor.toString(),
+        maxVolumeMinor: i.maxVolumeMinor.toString(),
+        stepVolumeMinor: i.stepVolumeMinor.toString(),
+        quoteCurrency: i.quoteCurrency,
+        askMinor: q.ask.minor.toString(),
+        bidMinor: q.bid.minor.toString(),
+      };
+    });
+  const ticketAccounts: TicketAccount[] = portfolio.accounts
+    .filter((a) => a.status === "ACTIVE")
+    .map((a) => ({
+      id: a.id,
+      number: a.number,
+      nickname: a.nickname,
+      kind: a.kind,
+      currency: a.currency,
+      scale: a.scale,
+      leverage: a.leverage,
+      freeMarginMinor: a.freeMarginMinor.toString(),
+    }));
 
   return (
     <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)_260px]">
@@ -92,38 +135,7 @@ export async function WebTraderTool() {
       {/* ── order ticket ─────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3">
         <ToolPanel title="Order ticket">
-          <div className="p-3 flex flex-col gap-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="primary" size="md" className="!bg-pos">
-                <TrendingUp aria-hidden /> Buy
-              </Button>
-              <Button variant="primary" size="md" className="!bg-neg">
-                <TrendingDown aria-hidden /> Sell
-              </Button>
-            </div>
-            {[
-              ["Symbol", primary.symbol],
-              ["Volume", "1.00 lots"],
-              ["Type", "Market"],
-              ["Stop loss", "—"],
-              ["Take profit", "—"],
-            ].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between text-[12.5px]">
-                <span className="text-ink-3">{k}</span>
-                <span className="font-[family-name:var(--font-mono)] text-ink-2">{v}</span>
-              </div>
-            ))}
-            <div className="flex items-center justify-between text-[12.5px] pt-2 border-t border-line">
-              <span className="text-ink-3">Estimated margin</span>
-              <span className="font-[family-name:var(--font-mono)] tabular-nums text-ink">
-                {account ? formatAmount({ minor: 54_215n, currency: "USD", scale: 2 }) : "—"} USD
-              </span>
-            </div>
-            <p className="text-[11.5px] text-ink-3 leading-snug">
-              Order entry is wired to the mock broker and does not reach a venue. Margin is checked at
-              submit and again at fill.
-            </p>
-          </div>
+          <OrderTicket instruments={ticketInstruments} accounts={ticketAccounts} />
         </ToolPanel>
 
         <ToolPanel title="Account">
