@@ -115,5 +115,15 @@ check() {
 
 if [ "${1:-}" = "once" ]; then THRESHOLD=1; check; exit 0; fi
 
+# Exactly one watchdog. Two of them race: each sees the other's replacement
+# window as a failed link and replaces again, which is how the URL ended up
+# changing every couple of minutes.
+exec 9>"$DIR/ops/.watchdog.lock"
+if ! flock -n 9; then
+  echo "A watchdog is already running (pid $(cat "$DIR/ops/.watchdog-pid" 2>/dev/null))." >&2
+  exit 1
+fi
+echo $$ > "$DIR/ops/.watchdog-pid"
+
 say "watchdog started (every ${INTERVAL}s, replace after $THRESHOLD consecutive failures)"
 while true; do check; sleep "$INTERVAL"; done

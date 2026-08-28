@@ -58,3 +58,4 @@ next-env.d.ts
 /ops/.watchdog-pid
 /ops/*.log
 /ops/*.err
+/ops/.watchdog.lock
