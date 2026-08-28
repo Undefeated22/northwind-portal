@@ -281,5 +281,26 @@ whatever is switched on for them, in the order set there.
 - Never nest `<Button>` around `<Link>` — use `LinkButton`.
 - Empty states distinguish *no records* from *no matches* and always offer a next step.
 
+## The demo link
+`ops/tunnel-watch.sh` keeps a public link alive against a Cloudflare **quick**
+tunnel. Quick tunnels get a random hostname and die on their own — one lasted
+about six hours — so the watchdog replaces the tunnel when the link stops
+serving and writes the new address to `ops/.tunnel-url`, appending to
+`ops/tunnel-watch.log`. **The URL changes on every replacement.** That is the
+cost of not owning a domain, not a bug.
+
+- It restarts the app on :3300 too, with `ALLOW_TUNNEL_ORIGIN=1`. Without that
+  env var, Server Actions fail the Origin check and sign-in breaks behind any
+  tunnel.
+- It never announces a URL it has not fetched a page from — a tunnel can connect
+  and still not route.
+- The container is recreated rather than restarted, so the URL parsed out of
+  `docker logs` cannot be a stale one from a previous run.
+- `ops/tunnel.sh` sets up a **named** tunnel instead, which keeps one stable
+  hostname across restarts. It needs a domain on Cloudflare and a browser login
+  on that account, so it is parked until there is one. With a named tunnel, set
+  `TUNNEL_HOSTNAME` rather than `ALLOW_TUNNEL_ORIGIN` — it allows exactly that
+  host instead of a wildcard over shared public subdomains.
+
 ## Running it
 `npm run dev` (port 3200 via the parent project's `.claude/launch.json`).

@@ -51,3 +51,10 @@ next-env.d.ts
 /.windsurf/
 /.claude/
 /skills-lock.json
+
+# Demo-link runtime state. The URL is ephemeral and machine-local; the logs are
+# an operational record, not source.
+/ops/.tunnel-url
+/ops/.watchdog-pid
+/ops/*.log
+/ops/*.err

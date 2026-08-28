@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Keeps the demo link alive.
+#
+# A Cloudflare quick tunnel gets a random URL and dies on its own — the last one
+# lasted about six hours. This watches it, replaces it when it fails, and writes
+# the new address where you can find it. The URL CHANGES on every replacement;
+# that is the price of not having a domain.
+#
+#   current URL : ops/.tunnel-url
+#   history     : ops/tunnel-watch.log
+#
+#   ./ops/tunnel-watch.sh          run in the foreground
+#   ./ops/tunnel-watch.sh once     one check, then exit (for testing)
+set -uo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+URL_FILE="$DIR/ops/.tunnel-url"
+LOG="$DIR/ops/tunnel-watch.log"
+CONTAINER="portal-tunnel"
+IMAGE="cloudflare/cloudflared:latest"
+PORT=3300
+INTERVAL="${INTERVAL:-60}"
+
+say() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
+
+# A desktop toast if the session is graphical; harmless when it is not.
+notify() {
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -u critical "Portal demo link changed" "$1" 2>/dev/null || true
+}
+
+app_up()  { [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://localhost:$PORT/sign-in")" = "200" ]; }
+link_up() {
+  local u; u=$(cat "$URL_FILE" 2>/dev/null) || return 1
+  [ -n "$u" ] || return 1
+  [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' "$u/sign-in")" = "200" ]
+}
+
+start_app() {
+  say "app on :$PORT is down — starting it"
+  ( cd "$DIR" && ALLOW_TUNNEL_ORIGIN=1 nohup npx next start -p "$PORT" >> "$DIR/ops/app.log" 2>&1 & )
+  for _ in $(seq 1 20); do sleep 3; app_up && { say "app is up"; return 0; }; done
+  say "app did NOT come up — see ops/app.log"; return 1
+}
+
+# Fresh container every time, so the logs we parse contain only this run's URL.
+new_tunnel() {
+  docker rm -f "$CONTAINER" >/dev/null 2>&1
+  docker run -d --name "$CONTAINER" --network host "$IMAGE" \
+    tunnel --url "http://localhost:$PORT" --no-autoupdate >/dev/null || {
+      say "docker run failed"; return 1; }
+
+  local url=""
+  for _ in $(seq 1 30); do
+    sleep 2
+    url=$(docker logs "$CONTAINER" 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)
+    [ -n "$url" ] && break
+  done
+  [ -n "$url" ] || { say "no URL appeared in cloudflared's output"; return 1; }
+
+  # Do not announce a URL that has not served a page.
+  for _ in $(seq 1 10); do
+    [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$url/sign-in")" = "200" ] && {
+      printf '%s\n' "$url" > "$URL_FILE"
+      say "NEW LINK: $url"
+      notify "$url"
+      return 0
+    }
+    sleep 3
+  done
+  say "tunnel came up at $url but it did not serve — leaving it running, will retry"
+  return 1
+}
+
+check() {
+  app_up || start_app || return
+  if link_up; then return; fi
+  say "link is down — replacing the tunnel"
+  new_tunnel
+}
+
+if [ "${1:-}" = "once" ]; then check; exit 0; fi
+
+say "watchdog started (checking every ${INTERVAL}s)"
+while true; do check; sleep "$INTERVAL"; done
