@@ -168,6 +168,21 @@ market data, or payment infrastructure is connected.
 - **Sparklines across a grid share one y-domain**, or every card looks equally
   dramatic regardless of what actually happened.
 
+## Withdrawals
+- **The fee is charged ON TOP of the amount.** The client receives what they
+  typed; the account is debited amount + fee. Stating it the other way round is
+  how a payout quietly arrives short.
+- **"Max" leaves the fee behind**, so the max button can never produce an amount
+  that then fails validation.
+- **Amount and fee are separate ledger legs** (`WITHDRAWAL` and `FEE`), so a
+  statement can show them apart.
+- **Free margin is read inside the transaction**, from the ledger, so a
+  concurrent withdrawal cannot race past the balance check.
+- **The security step is checked server-side.** Accepting any non-empty value
+  would make it decorative.
+- Address shape is validated per network before submit — a crypto payout is
+  irreversible, so an obviously-wrong address is worth catching early.
+
 ## Notifications
 - **Opening the tray does not mark anything read.** That destroys the "what is
   new" signal the tray exists to carry. A row is read when you act on it, or

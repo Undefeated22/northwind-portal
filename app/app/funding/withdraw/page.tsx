@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireFundingEligible, getKycCase, getPortfolio, GateError, requireUser } from "@/lib/auth/dal";
 import { KycGate } from "@/components/domain/kyc-gate";
-import { WithdrawFlow } from "@/components/domain/funding-gates";
+import { WithdrawFlow } from "@/components/domain/withdraw-flow";
 
 export const metadata: Metadata = { title: "Withdraw" };
 
@@ -18,5 +18,14 @@ export default async function WithdrawPage() {
   }
 
   const { accounts } = await getPortfolio();
-  return <WithdrawFlow accounts={accounts.filter((a) => a.kind !== "DEMO")} />;
+  return (
+    <WithdrawFlow
+      accounts={accounts
+        .filter((a) => a.kind !== "DEMO")
+        .map((a) => ({
+          id: a.id, number: a.number, nickname: a.nickname,
+          currency: a.currency, scale: a.scale, freeMarginMinor: a.freeMarginMinor,
+        }))}
+    />
+  );
 }

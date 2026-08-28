@@ -1,10 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, ArrowLeftRight, Wallet } from "lucide-react";
-import { ASSETS, type Asset } from "@/lib/demo/funding";
-import { AssetCard } from "./asset-card";
-import { StepRail } from "./step-rail";
+import { ArrowRight, ArrowLeftRight } from "lucide-react";
 import { EmptyState } from "@/components/ui/states";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,53 +15,6 @@ import type { FundableAccount } from "./deposit-flow";
 
 const money = (minor: bigint, scale: number) =>
   (Number(minor) / 10 ** scale).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-export function WithdrawFlow({ accounts }: { accounts: (FundableAccount & { freeMarginMinor: bigint })[] }) {
-  const [asset, setAsset] = React.useState<Asset | null>(null);
-  const withdrawable = accounts.reduce((n, a) => n + a.freeMarginMinor, 0n);
-
-  if (!accounts.length || withdrawable <= 0n) {
-    return (
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
-        <EmptyState
-          icon={Wallet}
-          title="Nothing available to withdraw"
-          description="Withdrawals are paid from free margin. Fund an account and close any open positions to free up margin."
-          action={<LinkButton href="/app/funding/deposit" variant="primary" size="lg">Make a deposit</LinkButton>}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-5">
-      <StepRail steps={["Asset", "Network", "Destination", "Amount", "Confirm"]} current={asset ? 1 : 0} />
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">Choose an asset</h2>
-        <p className="text-[12.5px] text-ink-3">
-          Available to withdraw{" "}
-          <span className="font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
-            {money(withdrawable, 2)} USD
-          </span>
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {ASSETS.map((a) => (
-          <AssetCard key={a.id} asset={a} mode="withdraw" selected={asset?.id === a.id} onSelect={() => setAsset(a)} />
-        ))}
-      </div>
-      {asset && (
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex items-center justify-between gap-4 flex-wrap">
-          <p className="text-[13px] text-ink-2">
-            The remaining withdrawal steps — network, destination address, amount with fee breakdown, and the
-            security confirmation — are built in phase 04.
-          </p>
-          <Badge tone="demo">Phase 04</Badge>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function TransferForm({
   accounts,

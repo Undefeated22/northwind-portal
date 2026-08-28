@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Eye, Scale, ShieldCheck, Gauge, LineChart, ArrowRight } from "lucide-react";
 import { SITE } from "@/config/site";
 import { Hero, Section, Container, CtaLink, Card } from "@/components/marketing/blocks";
@@ -104,9 +105,9 @@ export default async function HomePage() {
               </span>
               <h3 className="text-[16px] font-semibold text-ink">{p.title}</h3>
               <p className="text-[13.5px] text-ink-2 leading-relaxed">{p.body}</p>
-              <a href={p.href} className="mt-auto pt-1 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline underline-offset-4 w-fit">
+              <Link href={p.href} className="mt-auto pt-1 inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline underline-offset-4 w-fit">
                 Read more <ArrowRight className="size-3.5" aria-hidden />
-              </a>
+              </Link>
             </article>
           ))}
         </div>
@@ -150,9 +151,9 @@ export default async function HomePage() {
               backing it. Higher leverage does not raise your expected return — it shortens the distance to a
               stop-out.
             </p>
-            <a href="/legal/risk-disclosure" className="text-[13.5px] text-accent hover:underline underline-offset-4 w-fit pt-1">
+            <Link href="/legal/risk-disclosure" className="text-[13.5px] text-accent hover:underline underline-offset-4 w-fit pt-1">
               Read the full risk disclosure
-            </a>
+            </Link>
           </div>
         </div>
       </Section>
