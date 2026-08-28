@@ -168,6 +168,23 @@ market data, or payment infrastructure is connected.
 - **Sparklines across a grid share one y-domain**, or every card looks equally
   dramatic regardless of what actually happened.
 
+## Notifications
+- **Opening the tray does not mark anything read.** That destroys the "what is
+  new" signal the tray exists to carry. A row is read when you act on it, or
+  explicitly.
+- **`markAllRead` is scoped to the current channel.** Clearing Promotions must
+  never clear Security.
+- **Every mutation is `updateMany` with `userId` in the WHERE**, never
+  `update({ where: { id } })` — a foreign id then matches zero rows instead of
+  throwing a "not found" that confirms the row exists.
+
+## Keep client-importable constants out of server-only modules
+A client component importing `CHANNEL_LABEL` from the module that also imports
+`lib/db` pulled Prisma and the `pg` driver into the browser bundle and failed the
+build. TypeScript cannot see this — only the bundler can. Shared constants live
+in their own module (`lib/notifications/channels.ts`); anything touching the
+database stays beside the queries.
+
 ## Never pass a function across the RSC boundary
 This has now bitten twice — `ColumnDef.get` into `TableToolbar`, and
 `valueFormat`/`dateFormat` into `AreaChart`. It is a RUNTIME error, not a type

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Search, Bell, Globe, Sun, Moon, LogOut, User, ShieldCheck, FileText, Settings, Gem, Menu as MenuIcon } from "lucide-react";
+import { Search, Globe, Sun, Moon, LogOut, User, ShieldCheck, FileText, Settings, Gem, Menu as MenuIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { BrandMark } from "./brand-mark";
 import { BRAND } from "@/config/brand";
@@ -11,8 +11,17 @@ import { signOut } from "@/app/(auth)/actions";
 import { Menu, MenuTrigger, MenuContent, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Badge } from "@/components/ui/badge";
 import { formatCompact } from "@/lib/format";
+import { NotificationTray } from "./notification-tray";
+import type { NotificationView } from "@/lib/notifications/channels";
 
-export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => void; onOpenMobileNav: () => void }) {
+export function TopBar({
+  onOpenSearch, onOpenMobileNav, notifications, unread,
+}: {
+  onOpenSearch: () => void;
+  onOpenMobileNav: () => void;
+  notifications: NotificationView[];
+  unread: number;
+}) {
   const { theme, setTheme } = useTheme();
   const user = useUser();
   const initials = user.name.split(" ").map((p) => p[0]).join("").slice(0, 2);
@@ -71,17 +80,7 @@ export function TopBar({ onOpenSearch, onOpenMobileNav }: { onOpenSearch: () => 
             {formatCompact(user.points)}
           </span>
         </Link>
-
-        <Link
-          href="/app/support"
-          className="relative grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken transition-colors"
-          aria-label={`Notifications, ${user.unreadNotifications} unread`}
-        >
-          <Bell className="size-[18px]" aria-hidden />
-          {user.unreadNotifications > 0 && (
-            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent ring-2 ring-surface" aria-hidden />
-          )}
-        </Link>
+        <NotificationTray notifications={notifications} unread={unread} />
 
         <button
           type="button"

@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutDashboard, Wallet, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, History,
+  LayoutDashboard, Wallet, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, History, Bell,
   CandlestickChart, LineChart, Newspaper, CalendarClock, Users, Compass, UserCheck,
   FileText, Receipt, ListOrdered, Layers, SlidersHorizontal, Gift, Megaphone, Trophy,
   Download, LifeBuoy, Settings, ShieldCheck, BadgeCheck, Briefcase, PlusCircle,
@@ -95,6 +95,7 @@ export const NAV: NavGroup[] = [
 
 /** Pinned low in the rail — occasional destinations, not daily work. */
 export const UTILITY: NavItem[] = [
+  { label: "Notifications", href: "/app/notifications", icon: Bell, keywords: ["alerts", "inbox", "unread"] },
   { label: "Verification", href: "/app/verify", icon: BadgeCheck, keywords: ["kyc", "identity", "documents"] },
   { label: "Downloads", href: "/app/downloads", icon: Download, keywords: ["mt4", "mt5", "mobile app", "desktop"] },
   { label: "Support", href: "/app/support", icon: LifeBuoy, keywords: ["help", "ticket", "contact", "chat"] },

@@ -10,12 +10,15 @@ import { SupportLauncher } from "@/components/domain/support-launcher";
 import { UserProvider } from "@/lib/auth/user-context";
 import { usePersistentState } from "@/lib/use-persistent-state";
 import type { CurrentUser, KycStepView } from "@/lib/auth/dal";
+import type { NotificationView } from "@/lib/notifications/channels";
 
 export function AppShell({
-  user, kyc, children,
+  user, kyc, notifications, unread, children,
 }: {
   user: CurrentUser;
   kyc: { done: number; total: number; next: KycStepView | null } | null;
+  notifications: NotificationView[];
+  unread: number;
   children: React.ReactNode;
 }) {
   const [rail, setRail] = usePersistentState<"expanded" | "collapsed">(
@@ -35,7 +38,12 @@ export function AppShell({
   return (
     <UserProvider user={user}>
     <div className="h-dvh flex flex-col overflow-hidden bg-canvas">
-      <TopBar onOpenSearch={() => setSearch(true)} onOpenMobileNav={() => setMobileNav(true)} />
+      <TopBar
+        onOpenSearch={() => setSearch(true)}
+        onOpenMobileNav={() => setMobileNav(true)}
+        notifications={notifications}
+        unread={unread}
+      />
 
       <div className="flex-1 flex min-h-0">
         <aside className="hidden lg:block shrink-0">

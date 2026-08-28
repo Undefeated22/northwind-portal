@@ -695,9 +695,21 @@ async function main() {
 
   await db.notification.createMany({
     data: [
-      { userId: tobias.id, channel: "TRADING", title: "XAUUSD position opened", body: "1.20 lots at 2,418.00" },
-      { userId: tobias.id, channel: "FUNDING", title: "Deposit settled", body: "25,000.00 USD credited to Core" },
-      { userId: mira.id, channel: "SYSTEM", title: "Verification approved", body: "All features unlocked." },
+      // Every channel represented, and a mix of read and unread, so the tray and
+      // its filters are demonstrable rather than theoretical.
+      { userId: tobias.id, channel: "TRADING", title: "XAUUSD position opened", body: "1.20 lots at 2,418.00 on Core.", actionUrl: "/app/reports/positions", createdAt: day(0) },
+      { userId: tobias.id, channel: "TRADING", title: "EURUSD order filled", body: "2.00 lots sold at 1.08430.", actionUrl: "/app/reports/orders", createdAt: day(1) },
+      { userId: tobias.id, channel: "FUNDING", title: "Deposit settled", body: "25,000.00 USD credited to Core after 20 confirmations.", actionUrl: "/app/funding/history", createdAt: day(2) },
+      { userId: tobias.id, channel: "FUNDING", title: "Withdrawal under review", body: "Your 25,000.00 USD withdrawal needs a second approval before release.", actionUrl: "/app/funding/history", createdAt: day(1) },
+      { userId: tobias.id, channel: "SECURITY", title: "New sign-in", body: "Chrome on Linux signed in from a new device.", actionUrl: "/app/security", createdAt: day(3) },
+      { userId: tobias.id, channel: "SECURITY", title: "Two-factor still not set up", body: "Without it, a stolen password is enough to reach your funds.", actionUrl: "/app/security", createdAt: day(6) },
+      { userId: tobias.id, channel: "PROMOTION", title: "Autumn deposit match is live", body: "Deposit 5,000 USD or more for a 20% credit, up to 2,000 USD.", actionUrl: "/app/promotions", createdAt: day(4), readAt: day(3) },
+      { userId: tobias.id, channel: "COMPETITION", title: "You are 5th in the Autumn Trading Cup", body: "12 days left. Ranked on risk-adjusted return.", actionUrl: "/app/competitions", createdAt: day(1) },
+      { userId: tobias.id, channel: "REWARD", title: "8,450 points earned", body: "Credited for trading volume this month.", actionUrl: "/app/rewards", createdAt: day(5), readAt: day(4) },
+      { userId: tobias.id, channel: "REWARD", title: "Spread rebate redeemed", body: "2,000 points spent. Active for 30 days.", actionUrl: "/app/rewards", createdAt: day(12), readAt: day(12) },
+      { userId: tobias.id, channel: "SYSTEM", title: "Platform update 3.8.7", body: "Faster charts and a redesigned order ticket.", actionUrl: "/app/downloads", createdAt: day(9), readAt: day(8) },
+      { userId: mira.id, channel: "SYSTEM", title: "Verification approved", body: "All platform features are unlocked.", actionUrl: "/app/verify", createdAt: day(3) },
+      { userId: mira.id, channel: "REWARD", title: "4,820 welcome points", body: "Credited to your rewards balance.", actionUrl: "/app/rewards", createdAt: day(3) },
     ],
   });
 
