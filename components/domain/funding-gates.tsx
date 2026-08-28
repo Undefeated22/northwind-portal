@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, ArrowLeftRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, ArrowLeftRight, Check } from "lucide-react";
+import { submitTransfer } from "@/lib/funding/transfer-actions";
 import { EmptyState } from "@/components/ui/states";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,9 +23,13 @@ export function TransferForm({
 }: {
   accounts: (FundableAccount & { freeMarginMinor: bigint })[];
 }) {
+  const router = useRouter();
   const [fromId, setFromId] = React.useState(accounts[0]?.id ?? "");
   const [toId, setToId] = React.useState(accounts[1]?.id ?? "");
   const [amount, setAmount] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState<string | null>(null);
+  const [pending, startTransition] = React.useTransition();
 
   if (accounts.length < 2) {
     return (
@@ -75,7 +81,7 @@ export function TransferForm({
                 min="0"
                 step="0.01"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => { setAmount(e.target.value); setDone(null); setError(null); }}
                 placeholder="0.00"
                 aria-invalid={overdrawn}
                 aria-describedby={overdrawn ? "tx-error" : undefined}
@@ -103,10 +109,44 @@ export function TransferForm({
           <div className="flex justify-between"><dt className="text-ink-3">Arrives</dt><dd className="text-ink-2">Immediately</dd></div>
         </dl>
 
-        <Button variant="primary" size="lg" disabled={!valid} className="w-full">
-          {valid ? `Transfer ${value.toLocaleString("en-US", { minimumFractionDigits: 2 })} ${from.currency}` : "Enter an amount"}
-          <ArrowRight aria-hidden />
-        </Button>
+        {error && <p className="text-[12.5px] text-neg" role="alert">{error}</p>}
+
+        {done ? (
+          <div className="flex items-start gap-2.5 rounded-[8px] bg-pos-soft px-3 py-2.5">
+            <Check className="size-4 text-pos shrink-0 mt-0.5" aria-hidden />
+            <p className="text-[12.5px] text-ink-2">
+              Transfer completed. Reference{" "}
+              <span className="font-[family-name:var(--font-mono)] text-ink">{done}</span>. Both balances have
+              been updated.
+            </p>
+          </div>
+        ) : (
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={!valid || pending}
+            className="w-full"
+            onClick={() =>
+              startTransition(async () => {
+                setError(null);
+                const res = await submitTransfer({
+                  fromAccountId: fromId,
+                  toAccountId: toId,
+                  amountMinor: BigInt(Math.round(value * 10 ** from.scale)).toString(),
+                });
+                if (res.ok) { setDone(res.reference); setAmount(""); router.refresh(); }
+                else setError(res.error);
+              })
+            }
+          >
+            {pending
+              ? "Transferring…"
+              : valid
+                ? `Transfer ${value.toLocaleString("en-US", { minimumFractionDigits: 2 })} ${from.currency}`
+                : "Enter an amount"}
+            <ArrowRight aria-hidden />
+          </Button>
+        )}
       </div>
 
       <aside className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-2.5">

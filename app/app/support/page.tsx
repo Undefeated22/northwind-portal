@@ -6,6 +6,7 @@ import { BRAND } from "@/config/brand";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NewTicketButton, TicketReply } from "@/components/domain/support-controls";
 import { EmptyState } from "@/components/ui/states";
 import { formatRelative, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -48,7 +49,7 @@ export default async function SupportPage() {
       <PageHeader
         title="Support"
         description="Open a conversation, or pick up one already in progress."
-        actions={<Button variant="primary" size="md">New ticket</Button>}
+        actions={<NewTicketButton />}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -103,14 +104,8 @@ export default async function SupportPage() {
                 </ol>
 
                 {!t.closedAt && (
-                  <div className="px-4 pb-4 flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder="Write a reply…"
-                      aria-label={`Reply to ${t.reference}`}
-                      className="flex-1 h-[var(--control-h)] px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
-                    />
-                    <Button variant="primary" size="md">Send</Button>
+                  <div className="px-4 pb-4">
+                    <TicketReply ticketId={t.id} />
                   </div>
                 )}
                 {t.closedAt && (
@@ -127,7 +122,7 @@ export default async function SupportPage() {
               icon={LifeBuoy}
               title="No tickets yet"
               description="Start a conversation and it will be tracked here with its full history."
-              action={<Button variant="primary" size="lg">Open a ticket</Button>}
+              action={<NewTicketButton />}
             />
           </div>
         )}

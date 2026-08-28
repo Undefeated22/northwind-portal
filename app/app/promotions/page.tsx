@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OptInButton } from "@/components/domain/engagement-buttons";
 import { EmptyState } from "@/components/ui/states";
 import { formatDate, formatRelative } from "@/lib/format";
 
@@ -89,7 +90,7 @@ export default async function PromotionsPage() {
                         ) : p.status === "SCHEDULED" ? (
                           <Button variant="secondary" size="md" disabled>Opens {formatRelative(p.startsAt)}</Button>
                         ) : (
-                          <Button variant="primary" size="md">Opt in</Button>
+                          <OptInButton promotionId={p.id} />
                         )}
                       </div>
                     </div>

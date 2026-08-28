@@ -183,6 +183,20 @@ market data, or payment infrastructure is connected.
 - Address shape is validated per network before submit — a crypto payout is
   irreversible, so an obviously-wrong address is worth catching early.
 
+## Transfers
+- **Double-entry.** One debit leg and one credit leg sharing a `transactionId`,
+  and the pair must sum to zero. Anything else creates or destroys money.
+- **Free margin is the ceiling, not balance** — margin behind an open position
+  cannot be moved.
+- **Cross-currency transfers are refused, not guessed.** Inventing a rate is a
+  real loss; the rate is stored as an integer numerator/denominator when it lands.
+
+## No control ships inert
+If a button renders, it does something or says why it cannot. A control that
+looks live and does nothing is worse than one that is absent — the user believes
+they acted. Deliberately disabled is fine when the label explains it
+("Need 13,550 more", "Unavailable"), and prototype-inert is fine when stated.
+
 ## Notifications
 - **Opening the tray does not mark anything read.** That destroys the "what is
   new" signal the tray exists to carry. A row is read when you act on it, or

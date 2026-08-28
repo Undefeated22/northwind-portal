@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Trophy, Users, Info } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth/dal";
+import { requireUser, getPortfolio } from "@/lib/auth/dal";
+import { JoinCompetitionButton } from "@/components/domain/engagement-buttons";
 import { Countdown } from "@/components/domain/countdown";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import { formatAmount, formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -30,7 +30,7 @@ function renderInstant(): number {
 }
 
 export default async function CompetitionsPage() {
-  const user = await requireUser();
+  const [user, portfolio] = await Promise.all([requireUser(), getPortfolio()]);
   const renderedAt = renderInstant();
 
   const competitions = await db.competition.findMany({
@@ -112,7 +112,12 @@ export default async function CompetitionsPage() {
                 {joined ? (
                   <Badge tone="positive">You are entered</Badge>
                 ) : (
-                  <Button variant="primary" size="lg">Join competition</Button>
+                  <JoinCompetitionButton
+                    slug={current.slug}
+                    accounts={portfolio.accounts
+                      .filter((a) => a.kind === "LIVE")
+                      .map((a) => ({ id: a.id, number: a.number, nickname: a.nickname }))}
+                  />
                 )}
               </div>
             </div>

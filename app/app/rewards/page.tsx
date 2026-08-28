@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { PageHeader, Section } from "@/components/ui/page";
 import { StatTile } from "@/components/data/figures";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RedeemButton } from "@/components/domain/engagement-buttons";
 import { EmptyState } from "@/components/ui/states";
 import { formatRelative } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -125,9 +125,11 @@ export default async function RewardsPage() {
                       <p className="text-[10.5px] text-ink-3">points</p>
                     </div>
                     {/* Say WHY it is disabled rather than just greying it out. */}
-                    <Button variant={affordable && !out ? "primary" : "secondary"} size="sm" disabled={!affordable || out}>
-                      {out ? "Unavailable" : affordable ? "Redeem" : `Need ${(r.pointsCost - Number(balance)).toLocaleString("en-US")} more`}
-                    </Button>
+                    <RedeemButton
+                      rewardId={r.id}
+                      disabled={!affordable || out}
+                      label={out ? "Unavailable" : affordable ? "Redeem" : `Need ${(r.pointsCost - Number(balance)).toLocaleString("en-US")} more`}
+                    />
                   </div>
                   {r.stock !== null && r.stock > 0 && r.stock <= 5 && (
                     <p className="text-[11.5px] text-warn">Only {r.stock} left</p>

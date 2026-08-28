@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, TriangleAlert, Users, Info } from "lucide-react";
 import { getProvider, getFollowedSlugs } from "@/lib/copy/queries";
+import { getPortfolio } from "@/lib/auth/dal";
+import { CopyControls } from "@/components/domain/copy/copy-controls";
 import { riskBand, RISK_LABEL, RISK_TONE, drawdownWarning, bpsToPct } from "@/lib/copy/risk";
 import { PageHeader } from "@/components/ui/page";
-import { LinkButton, Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AreaChart } from "@/components/data/area-chart";
 import { StatTile } from "@/components/data/figures";
@@ -19,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/app/copy/[slug]">
 
 export default async function ProviderPage({ params }: PageProps<"/app/copy/[slug]">) {
   const { slug } = await params;
-  const [provider, followed] = await Promise.all([getProvider(slug), getFollowedSlugs()]);
+  const [provider, followed, portfolio] = await Promise.all([getProvider(slug), getFollowedSlugs(), getPortfolio()]);
   if (!provider) notFound();
 
   const band = riskBand(provider.riskScore);
@@ -41,11 +43,15 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
           title={provider.displayName}
           description={provider.bio ?? undefined}
           actions={
-            isFollowing ? (
-              <Button variant="secondary" size="md">Stop copying</Button>
-            ) : (
-              <Button variant="primary" size="md">Copy this strategy</Button>
-            )
+            <CopyControls
+              slug={provider.slug}
+              accounts={portfolio.accounts
+                .filter((a) => a.kind === "LIVE")
+                .map((a) => ({ id: a.id, number: a.number, nickname: a.nickname }))}
+              isFollowing={isFollowing}
+              extremeRisk={band === "extreme"}
+              maxDrawdownPct={bpsToPct(provider.maxDrawdownBps, 1)}
+            />
           }
         >
           <div className="flex flex-wrap items-center gap-2">

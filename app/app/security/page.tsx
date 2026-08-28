@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireSession, requireUser } from "@/lib/auth/dal";
 import { listConsents } from "@/lib/integrations/consent";
 import { RevokeConsentButton } from "@/components/domain/revoke-consent";
+import { RevokeSessionButton, RevokeOthersButton, RemoveDeviceButton } from "@/components/domain/security-controls";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,11 @@ export default async function SecurityPage() {
         </div>
       </Section>
 
-      <Section title="Active sessions" description="Signing out elsewhere ends every session except this one.">
+      <Section
+        title="Active sessions"
+        description="Signing out elsewhere ends every session except this one."
+        actions={<RevokeOthersButton count={sessions.filter((s) => s.id !== session.id).length} />}
+      >
         <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {sessions.map((s) => (
@@ -117,7 +122,7 @@ export default async function SecurityPage() {
                     {s.ip ?? "no IP recorded"} · last seen {formatRelative(s.lastSeenAt)} · expires {formatRelative(s.expiresAt)}
                   </p>
                 </div>
-                {s.id !== session.id && <Button variant="quiet" size="sm">Revoke</Button>}
+                {s.id !== session.id && <RevokeSessionButton sessionId={s.id} />}
               </li>
             ))}
           </ul>
@@ -135,7 +140,7 @@ export default async function SecurityPage() {
                   <span className="text-[11.5px] text-ink-3">
                     {d.lastUsedAt ? `used ${formatRelative(d.lastUsedAt)}` : "never used"}
                   </span>
-                  <Button variant="quiet" size="sm">Remove</Button>
+                  <RemoveDeviceButton deviceId={d.id} />
                 </li>
               ))}
             </ul>
