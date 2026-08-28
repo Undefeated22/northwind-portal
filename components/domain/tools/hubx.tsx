@@ -1,10 +1,11 @@
 import { ShieldCheck, Link2 } from "lucide-react";
-import { getPortfolio } from "@/lib/auth/dal";
-import { mockTradingPlatformProvider } from "@/lib/providers/trading-platform";
-import { demoSecretRef } from "@/lib/providers/secret-ref";
+import { getPortfolio, requireUser } from "@/lib/auth/dal";
+import { db } from "@/lib/db";
 import { ToolPanel } from "../provider-frame";
+import { ConnectAccountButton } from "./connect-account";
+import { formatRelative } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
-import { Button, LinkButton } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 
 /**
@@ -34,11 +35,15 @@ export async function HubxTool() {
     );
   }
 
-  // Session brokering happens server-side; the token never reaches the browser
-  // in a form the vendor could persist.
-  const session = await mockTradingPlatformProvider
-    .brokerSession({ accountId: "acc-1", credentialRef: demoSecretRef("mt5", live[0].number) })
-    .catch(() => null);
+  // Brokering happens on click, against the account the client picked. This
+  // previously ran on render against a fixture id — the panel described a
+  // session for an account nobody signed in owned.
+  const user = await requireUser();
+  const creds = await db.platformCredentialRef.findMany({
+    where: { account: { userId: user.id } },
+    select: { accountId: true, lastBrokeredAt: true, rotatedAt: true },
+  });
+  const credByAccount = new Map(creds.map((c) => [c.accountId, c]));
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
@@ -64,7 +69,7 @@ export async function HubxTool() {
                     #{a.number} · {a.platform} · 1:{a.leverage}
                   </p>
                 </div>
-                <Button variant="secondary" size="sm">Connect</Button>
+                <ConnectAccountButton accountId={a.id} accountNumber={a.number} />
               </li>
             ))}
           </ul>
@@ -80,28 +85,40 @@ export async function HubxTool() {
         </div>
       </ToolPanel>
 
-      <ToolPanel title="Session">
-        <div className="p-4 flex flex-col gap-2.5 text-[12.5px]">
-          {session ? (
-            <>
-              <Field k="Status" v={<Badge tone="positive">Brokered</Badge>} />
-              <Field k="Scope" v={<span className="text-ink-2">{session.scope.join(", ")}</span>} />
-              <Field
-                k="Expires"
-                v={<span className="font-[family-name:var(--font-mono)] text-ink-2">{session.expiresAt.slice(11, 19)} UTC</span>}
-              />
-              <Field
-                k="Token"
-                v={<span className="font-[family-name:var(--font-mono)] text-ink-3">pst_••••••••</span>}
-              />
-              <p className="text-[11.5px] text-ink-3 leading-snug pt-2 border-t border-line">
-                Short-lived and scoped to the tools this account is entitled to. Revoking consent ends it
-                immediately.
-              </p>
-            </>
-          ) : (
-            <p className="text-ink-3">No session brokered.</p>
-          )}
+      <ToolPanel title="Credentials">
+        <div className="p-4 flex flex-col gap-3 text-[12.5px]">
+          {live.map((a) => {
+            const c = credByAccount.get(a.id);
+            return (
+              <div key={a.id} className="flex flex-col gap-1.5 pb-3 border-b border-line last:border-0 last:pb-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-[family-name:var(--font-mono)] text-ink">#{a.number}</span>
+                  <Badge tone={c ? "positive" : "warning"}>{c ? "Provisioned" : "Not provisioned"}</Badge>
+                </div>
+                {c ? (
+                  <>
+                    <Field
+                      k="Last connected"
+                      v={<span className="text-ink-2">{c.lastBrokeredAt ? formatRelative(c.lastBrokeredAt) : "never"}</span>}
+                    />
+                    <Field
+                      k="Secret rotated"
+                      v={<span className="text-ink-2">{c.rotatedAt ? formatRelative(c.rotatedAt) : "not yet"}</span>}
+                    />
+                  </>
+                ) : (
+                  <p className="text-[11.5px] text-ink-3 leading-snug">
+                    No secret-store handle is registered for this account, so a session cannot be brokered
+                    for it.
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          <p className="text-[11.5px] text-ink-3 leading-snug pt-1">
+            A brokered session is short-lived and scoped to the tools this account is entitled to. Its token
+            is held server-side and never sent to the browser. Revoking consent ends it immediately.
+          </p>
         </div>
       </ToolPanel>
     </div>

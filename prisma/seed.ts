@@ -3,6 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { hashPassword } from "../lib/auth/password";
 import { PERMISSIONS, ROLE_PERMISSIONS } from "../lib/admin/permissions";
+import { demoSecretRef } from "../lib/providers/secret-ref";
 
 /**
  * The three demo personas, as real rows.
@@ -354,6 +355,17 @@ async function main() {
 
     // The cache is derived from the append-only entries, never set independently.
     await db.tradingAccount.update({ where: { id: acct.id }, data: { balanceMinor: balance } });
+
+    // The handle the platform vendor is configured with for this account. It is
+    // an opaque secret-store reference, not a credential and not derived from
+    // one — nothing in this system ever holds a trading password.
+    await db.platformCredentialRef.create({
+      data: {
+        accountId: acct.id,
+        secretRef: demoSecretRef(opts.kind === "DEMO" ? "mt4" : "mt5", opts.number),
+        rotatedAt: day(45),
+      },
+    });
     return acct;
   }
 

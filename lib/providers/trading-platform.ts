@@ -214,9 +214,22 @@ const ACCOUNTS: Readonly<
 /** Reserved TLD: it can never resolve, so a demo URL can never hit a real venue. */
 const EMBED_ORIGIN = "https://platform.demo.invalid";
 
+export type PlatformAccountRegistration = {
+  platform: PlatformKind;
+  credentialRef: SecretRef;
+  entitlements: readonly PlatformTool[];
+};
+
 export type MockTradingPlatformOptions = {
   /** Override the clock (epoch ms). Must stay deterministic if server-rendered. */
   clock?: () => number;
+  /**
+   * The accounts this vendor knows about. A real vendor is configured with the
+   * accounts you actually operate; the built-in fixtures are only a default so
+   * the mock is usable on its own. Supplying this is how the portal points the
+   * provider at real trading accounts instead of demo ids.
+   */
+  accounts?: Readonly<Record<string, PlatformAccountRegistration>>;
 };
 
 type StoredSession = { session: BrokerSession; expiresAtMs: number; revoked: boolean };
@@ -225,6 +238,7 @@ export function createMockTradingPlatformProvider(
   options: MockTradingPlatformOptions = {},
 ): TradingPlatformProvider {
   const clock = options.clock ?? elapsedClock(MOCK_EPOCH_MS);
+  const accounts = options.accounts ?? ACCOUNTS;
   const sessions = new Map<string, StoredSession>();
   let seq = 0;
 
@@ -241,7 +255,7 @@ export function createMockTradingPlatformProvider(
 
   return {
     async brokerSession(request) {
-      const account = ACCOUNTS[request.accountId];
+      const account = accounts[request.accountId];
       if (!account) throw new PlatformError("unknown_account", "No such trading account.");
       if (account.credentialRef !== request.credentialRef) {
         // Says nothing about the ref that was passed, and nothing about the secret.
