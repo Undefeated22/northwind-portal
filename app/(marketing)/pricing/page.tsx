@@ -24,7 +24,7 @@ const ACCOUNTS = [
     spread: "From 0.0 pips",
     commission: "3.50 USD per lot, per side",
     minDeposit: "500 USD",
-    best: "Cheaper above roughly 0.7 lots per trade.",
+    best: "Cheaper per lot whenever the raw spread is under 0.5 pips.",
     rows: [true, true, true, true, true],
     featured: true,
   },
@@ -89,10 +89,16 @@ export default function PricingPage() {
         <div className="rounded-[10px] border border-line bg-sunken/50 p-5 max-w-[860px]">
           <h3 className="text-[15px] font-semibold text-ink">Which is actually cheaper?</h3>
           <p className="text-[13.5px] text-ink-2 leading-relaxed mt-1.5">
-            Raw ECN wins once your average trade is large enough for the tighter spread to outweigh the fixed
-            commission — roughly 0.7 lots on a major pair. Below that, Standard costs less. If you trade small
-            and often, the simpler account is the better one, and we would rather say so here than have you
-            work it out from a statement in three months.
+            Both costs scale with size, so there is no threshold where one overtakes the other. On a standard
+            lot of a major pair, one pip is 10 USD. Standard charges 1.2 pips, or <strong>12.00 USD</strong> a
+            lot round turn. Raw ECN charges 3.50 USD per lot per side — <strong>7.00 USD</strong> — plus
+            whatever the raw spread is. Raw is therefore cheaper while that spread stays under 0.5 pips, and
+            it is cheaper by the same proportion whether you trade 0.1 lots or 50.
+          </p>
+          <p className="text-[13.5px] text-ink-2 leading-relaxed mt-2.5">
+            The real difference is the entry price: Raw ECN asks for 500 USD to open, Standard 50. If you are
+            starting small, that is the constraint that decides it — not the spread. We would rather set this
+            out here than have you work it out from a statement in three months.
           </p>
         </div>
       </Section>
