@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Users, BadgeCheck, Wallet, ListOrdered, Copy,
-  Gift, LifeBuoy, ScrollText, ShieldCheck,
+  Gift, LifeBuoy, ScrollText, ShieldCheck, ChartSpline,
 } from "lucide-react";
 import type { AdminNavItem, AdminIconName } from "@/lib/admin/nav";
 import { cn } from "@/lib/cn";
@@ -18,6 +18,7 @@ const ICONS: Record<AdminIconName, typeof Users> = {
   trading: ListOrdered,
   copy: Copy,
   content: Gift,
+  analytics: ChartSpline,
   support: LifeBuoy,
   audit: ScrollText,
   roles: ShieldCheck,

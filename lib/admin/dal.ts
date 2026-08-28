@@ -191,24 +191,3 @@ export const getOverview = cache(async () => {
     openTickets, providers, followers, competitionEntrants, redemptions,
   };
 });
-
-/** Registrations per day, for the trend on the dashboard. */
-export const getSignupTrend = cache(async (days = 30) => {
-  await requirePermission("analytics.read");
-  const from = new Date(Date.now() - days * DAY);
-  const rows = await db.user.findMany({
-    where: { createdAt: { gte: from } },
-    select: { createdAt: true },
-    orderBy: { createdAt: "asc" },
-  });
-
-  const buckets = new Map<string, number>();
-  for (let i = 0; i < days; i++) {
-    buckets.set(new Date(from.getTime() + i * DAY).toISOString().slice(0, 10), 0);
-  }
-  for (const r of rows) {
-    const key = r.createdAt.toISOString().slice(0, 10);
-    if (buckets.has(key)) buckets.set(key, (buckets.get(key) ?? 0) + 1);
-  }
-  return [...buckets.entries()].map(([date, count]) => ({ date, count }));
-});

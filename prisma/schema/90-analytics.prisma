@@ -1,0 +1,152 @@
+/// ═══════════════════════════════════════════════════════════════════════════
+/// ANALYTICS — configurable metrics and charts.
+///
+/// The point of this domain is that what the portal graphs is DATA, not code.
+/// An administrator turns a chart on, reorders it, changes its type or its
+/// thresholds without a deploy.
+///
+/// SECURITY: `MetricDefinition.sourceKey` is a key into a whitelisted registry
+/// in lib/analytics/sources.ts — never a query, a fragment of SQL, or a URL.
+/// An admin who could supply a query would have read access to every row in the
+/// database through a settings form.
+/// ═══════════════════════════════════════════════════════════════════════════
+
+/// Where a metric's numbers come from.
+enum MetricSource {
+  /// Aggregated from this portal's own tables (ledger, users, orders).
+  INTERNAL
+  /// Pulled from the market data feed behind the trading tools.
+  MARKET_FEED
+  /// Pulled from the research provider (analyst ideas, news, calendar).
+  RESEARCH_FEED
+  /// Pulled from the broker adapter (accounts, positions, volume).
+  BROKER
+}
+
+/// How a value should be read, so formatting is never guessed at render time.
+enum MetricUnit {
+  /// Signed integer minor units plus a currency. Never a float.
+  MONEY_MINOR
+  COUNT
+  /// Basis points, so a percentage stays an integer.
+  PERCENT_BPS
+  /// Integer numerator over 10^scale.
+  RATIO
+  DURATION_MS
+}
+
+enum ChartKind {
+  LINE
+  AREA
+  BAR
+  DONUT
+  /// A single headline figure — the right form when there is no shape to show.
+  STAT
+  CANDLE
+}
+
+/// Which surface a chart is placed on.
+enum ChartSurface {
+  ADMIN_OVERVIEW
+  ADMIN_TRADING
+  CLIENT_DASHBOARD
+  CLIENT_TOOLS
+}
+
+/// A named, fetchable number or series.
+model MetricDefinition {
+  id          String       @id @default(cuid())
+  /// Stable machine key used in code and in the admin UI.
+  key         String       @unique
+  label       String
+  description String?
+  source      MetricSource
+  /// Key into the whitelisted source registry. NOT a query. See the note above.
+  sourceKey   String
+  unit        MetricUnit
+  currency    String?      @db.Char(3)
+  scale       Int          @default(2)
+  /// How stale a cached sample may be before it is refetched.
+  refreshSeconds Int       @default(300)
+  isActive    Boolean      @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  series  ChartSeries[]
+  samples MetricSample[]
+
+  @@index([source, isActive])
+}
+
+/// append-only — one fetched observation. A correction is a new sample, so a
+/// chart can always be redrawn exactly as it appeared at any past moment.
+model MetricSample {
+  id       String   @id @default(cuid())
+  /// The instant the observation refers to, not when it was written.
+  at       DateTime
+  /// Integer in the metric's own unit and scale. Never a float.
+  value    BigInt
+  /// Bucket label for a grouped series (asset class, symbol). Empty string for
+  /// an ungrouped series — NOT null: Postgres treats NULLs as distinct inside a
+  /// unique index, so a nullable bucket would silently disable the dedupe below
+  /// and every refresh would append duplicate points.
+  bucket   String   @default("")
+  /// What the source returned, for auditing a surprising number.
+  meta     Json?
+
+  metricId String
+  metric   MetricDefinition @relation(fields: [metricId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  @@unique([metricId, at, bucket])
+  @@index([metricId, at])
+}
+
+/// A chart an administrator has placed on a surface.
+model ChartDefinition {
+  id       String       @id @default(cuid())
+  key      String       @unique
+  title    String
+  subtitle String?
+  kind     ChartKind
+  surface  ChartSurface
+  /// Position on the surface, low first.
+  ordinal  Int          @default(0)
+  /// Grid columns this chart occupies, 1-4.
+  span     Int          @default(2)
+  isActive Boolean      @default(true)
+  /// Optional warn/critical bands, e.g. {"warn":5000,"critical":9000}.
+  thresholds Json?
+  /// Rolling window in days for a time series.
+  windowDays Int        @default(30)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  series ChartSeries[]
+
+  @@index([surface, isActive, ordinal])
+}
+
+/// One metric plotted on one chart.
+model ChartSeries {
+  id      String @id @default(cuid())
+  label   String
+  /// 1-5, mapping to the validated categorical colour slots. Assigned by
+  /// entity so a filter that removes a series never repaints the survivors.
+  colorSlot Int  @default(1)
+  ordinal Int    @default(0)
+
+  chartId  String
+  chart    ChartDefinition  @relation(fields: [chartId], references: [id], onDelete: Cascade)
+  metricId String
+  metric   MetricDefinition @relation(fields: [metricId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([chartId, metricId])
+  @@index([chartId, ordinal])
+}

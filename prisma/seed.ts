@@ -693,6 +693,81 @@ async function main() {
     },
   });
 
+  // ── analytics: metric definitions and the charts built from them ────────
+  // Every sourceKey here exists in the whitelist in lib/analytics/sources.ts.
+  const metricSpecs = [
+    ["deposits.daily",      "Deposits",              "INTERNAL",      "internal.deposits.daily",          "MONEY_MINOR", 300],
+    ["withdrawals.daily",   "Withdrawals",           "INTERNAL",      "internal.withdrawals.daily",       "MONEY_MINOR", 300],
+    ["registrations.daily", "Registrations",         "INTERNAL",      "internal.registrations.daily",     "COUNT",       600],
+    ["orders.daily",        "Orders placed",         "INTERNAL",      "internal.orders.daily",            "COUNT",       300],
+    ["equity.total",        "Total client equity",   "INTERNAL",      "internal.equity.total",            "MONEY_MINOR", 120],
+    ["kyc.completion",      "Verification rate",     "INTERNAL",      "internal.kyc.completion",          "PERCENT_BPS", 600],
+    ["exposure.by_class",   "Exposure by asset class","INTERNAL",     "internal.exposure.by_asset_class", "MONEY_MINOR", 120],
+    ["payouts.pending",     "Payouts awaiting approval","INTERNAL",   "internal.withdrawals.pending",     "COUNT",        60],
+    ["market.eurusd",       "EURUSD close",          "MARKET_FEED",   "market.eurusd.close",              "RATIO",       300],
+    ["market.xauusd",       "Gold close",            "MARKET_FEED",   "market.xauusd.close",              "RATIO",       300],
+    ["market.spreads",      "Spread on majors",      "MARKET_FEED",   "market.spread.majors",             "COUNT",        60],
+    ["research.directions", "Ideas by direction",    "RESEARCH_FEED", "research.ideas.by_direction",      "COUNT",       900],
+  ] as const;
+
+  for (const [key, label, source, sourceKey, unit, refresh] of metricSpecs) {
+    await db.metricDefinition.create({
+      data: {
+        key, label, source: source as never, sourceKey, unit: unit as never,
+        currency: unit === "MONEY_MINOR" ? "USD" : null,
+        scale: unit === "MONEY_MINOR" ? 2 : unit === "PERCENT_BPS" ? 4 : 0,
+        refreshSeconds: refresh, isActive: true,
+      },
+    });
+  }
+  const metricByKey = Object.fromEntries(
+    (await db.metricDefinition.findMany({ select: { id: true, key: true } })).map((m) => [m.key, m.id]),
+  );
+
+  const chartSpecs = [
+    { key: "admin.funding-flow", title: "Funding flow", subtitle: "Deposits against withdrawals, by day",
+      kind: "AREA", surface: "ADMIN_OVERVIEW", ordinal: 0, span: 2, windowDays: 90,
+      series: [["deposits.daily", "Deposits", 2], ["withdrawals.daily", "Withdrawals", 5]] },
+    { key: "admin.registrations", title: "Registrations", subtitle: "New clients per day",
+      kind: "BAR", surface: "ADMIN_OVERVIEW", ordinal: 1, span: 2, windowDays: 30,
+      series: [["registrations.daily", "Registrations", 4]] },
+    { key: "admin.equity", title: "Total client equity", subtitle: "Balance plus floating P&L",
+      kind: "STAT", surface: "ADMIN_OVERVIEW", ordinal: 2, span: 1, windowDays: 1,
+      series: [["equity.total", "Equity", 1]] },
+    { key: "admin.payouts", title: "Payouts awaiting approval", subtitle: null,
+      kind: "STAT", surface: "ADMIN_OVERVIEW", ordinal: 3, span: 1, windowDays: 1,
+      thresholds: { warn: 3, critical: 8 },
+      series: [["payouts.pending", "Pending", 3]] },
+    { key: "admin.exposure", title: "Exposure by asset class", subtitle: "Share of used margin",
+      kind: "DONUT", surface: "ADMIN_TRADING", ordinal: 0, span: 2, windowDays: 1,
+      series: [["exposure.by_class", "Margin", 1]] },
+    { key: "admin.orders", title: "Orders placed", subtitle: "Per day across all clients",
+      kind: "BAR", surface: "ADMIN_TRADING", ordinal: 1, span: 2, windowDays: 30,
+      series: [["orders.daily", "Orders", 3]] },
+    { key: "admin.spreads", title: "Spread on majors", subtitle: "Live from the market feed, in points",
+      kind: "BAR", surface: "ADMIN_TRADING", ordinal: 2, span: 2, windowDays: 1,
+      series: [["market.spreads", "Spread", 2]] },
+    { key: "client.eurusd", title: "EURUSD", subtitle: "Daily close",
+      kind: "LINE", surface: "CLIENT_DASHBOARD", ordinal: 0, span: 2, windowDays: 30,
+      series: [["market.eurusd", "EURUSD", 4]] },
+  ] as const;
+
+  for (const c of chartSpecs) {
+    await db.chartDefinition.create({
+      data: {
+        key: c.key, title: c.title, subtitle: c.subtitle ?? null,
+        kind: c.kind as never, surface: c.surface as never,
+        ordinal: c.ordinal, span: c.span, windowDays: c.windowDays,
+        thresholds: ("thresholds" in c ? c.thresholds : undefined) as never,
+        series: {
+          create: c.series.map(([metricKey, label, colorSlot], i) => ({
+            metricId: metricByKey[metricKey], label, colorSlot, ordinal: i,
+          })),
+        },
+      },
+    });
+  }
+
   await db.notification.createMany({
     data: [
       // Every channel represented, and a mix of read and unread, so the tray and
@@ -734,6 +809,8 @@ async function main() {
     permissions: await db.permission.count(),
     staff: await db.adminUser.count(),
     pendingWithdrawals: await db.withdrawal.count({ where: { status: "PENDING" } }),
+    metrics: await db.metricDefinition.count(),
+    charts: await db.chartDefinition.count(),
   };
   console.log("Seeded:", counts);
   console.log(`\nSign in with any of:\n  new@northwind.test\n  verified@northwind.test\n  trader@northwind.test\nPassword: ${DEMO_PASSWORD}`);

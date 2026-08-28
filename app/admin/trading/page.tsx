@@ -5,6 +5,8 @@ import { checkPermission } from "@/lib/admin/dal";
 import { Section } from "@/components/ui/page";
 import { Forbidden } from "@/components/admin/forbidden";
 import { StatTile } from "@/components/data/figures";
+import { getSurfaceCharts } from "@/lib/analytics/fetch";
+import { ConfiguredChart } from "@/components/data/configured-chart";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
 import { formatAmount, formatRelative } from "@/lib/format";
@@ -19,7 +21,8 @@ export default async function AdminTradingPage() {
   const gate = await checkPermission("trading.read");
   if (!gate.ok) return <Forbidden needed={gate.message} />;
 
-  const [orders, positions, instruments, counts] = await Promise.all([
+  const [charts, orders, positions, instruments, counts] = await Promise.all([
+    getSurfaceCharts("ADMIN_TRADING"),
     db.order.findMany({
       orderBy: { placedAt: "desc" },
       take: 40,
@@ -70,6 +73,12 @@ export default async function AdminTradingPage() {
         />
         <StatTile label="Filled orders" value={String(byStatus.FILLED ?? 0)} caption={`${byStatus.PENDING ?? 0} pending`} />
       </div>
+
+      {charts.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {charts.map((c) => <ConfiguredChart key={c.key} chart={c} />)}
+        </div>
+      )}
 
       <Section title={`Open positions (${positions.length})`}>
         <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">

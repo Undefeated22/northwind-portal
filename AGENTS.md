@@ -251,6 +251,30 @@ serialisable DESCRIPTORS: `ColumnMeta` for tables, `ValueFormat` for charts.
 - **A points debit that would go below zero is refused** — the ledger cannot go
   negative.
 
+## Charts and metrics
+The portal graphs *configuration*, not code. `/admin/analytics` is the whole
+control surface; `ADMIN_OVERVIEW`, `ADMIN_TRADING` and `CLIENT_DASHBOARD` render
+whatever is switched on for them, in the order set there.
+
+- **`lib/analytics/sources.ts` is a whitelist and must stay one.** A metric's
+  `sourceKey` is a key into a fixed `Map` and nothing else. Configuration never
+  carries a query, a table name, a column or a URL. If a settings form could
+  carry a query, it would become read access to every row in the database —
+  password hashes and the audit trail included. `checks/analytics.mts` fails if
+  a raw-query call appears in that file or if `getSource` stops being a Map
+  lookup.
+- **A source failure renders as a failure, never as zero.** A zero on a funding
+  chart is a number someone acts on.
+- **Samples are append-only per `(metricId, at, bucket)`.** `bucket` is
+  `String @default("")`, never nullable: Postgres treats NULLs as distinct
+  inside a unique index, so a nullable bucket would silently duplicate every
+  refresh instead of deduping it.
+- **A manual pull uses the widest window any chart on that metric asks for.** A
+  fixed 30 would leave a 90-day chart permanently short of its own history.
+- **Money formatting stays integer-in, string-out** (`lib/analytics/format.ts`,
+  kept out of the server-only module so a check can exercise it). A balance past
+  2^53 must still print exactly.
+
 ## Conventions
 - `lib/nav.ts` is the single source of truth for the side rail, command palette and
   mobile sheet. Add a route there, in one place.

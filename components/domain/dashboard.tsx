@@ -7,6 +7,8 @@ import { requireUser, getPortfolio, getKycCase, getRecentActivity } from "@/lib/
 import { PageHeader, Section } from "@/components/ui/page";
 import { StatTile, DeltaValue } from "@/components/data/figures";
 import { AllocationDonut } from "@/components/data/donut";
+import { ConfiguredChart } from "@/components/data/configured-chart";
+import { getSurfaceCharts } from "@/lib/analytics/fetch";
 import { AccountCard } from "./account-card";
 import { VerificationCard } from "./verification-status";
 import { EmptyState } from "@/components/ui/states";
@@ -33,11 +35,12 @@ const ACTIVITY_ICON: Record<string, typeof Receipt> = {
 
 export async function Dashboard() {
   // Four reads, all memoised by the DAL, all scoped to the signed-in user.
-  const [user, portfolio, kyc, activity] = await Promise.all([
+  const [user, portfolio, kyc, activity, charts] = await Promise.all([
     requireUser(),
     getPortfolio(),
     getKycCase(),
     getRecentActivity(5),
+    getSurfaceCharts("CLIENT_DASHBOARD"),
   ]);
 
   const { accounts, totals } = portfolio;
@@ -83,6 +86,12 @@ export async function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <div className="flex flex-col gap-4">
+          {charts.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {charts.map((c) => <ConfiguredChart key={c.key} chart={c} />)}
+            </div>
+          )}
+
           <Section
             title={hasAccounts ? "Trading accounts" : undefined}
             actions={hasAccounts ? <LinkButton href="/app/accounts" variant="quiet" size="sm">View all <ArrowRight aria-hidden /></LinkButton> : undefined}

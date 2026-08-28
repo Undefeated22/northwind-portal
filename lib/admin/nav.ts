@@ -10,7 +10,7 @@ import type { PermissionKey } from "./permissions";
  */
 export type AdminIconName =
   | "dashboard" | "users" | "verification" | "funding"
-  | "trading" | "copy" | "content" | "support" | "audit" | "roles";
+  | "trading" | "copy" | "content" | "support" | "audit" | "roles" | "analytics";
 
 export type AdminNavItem = {
   label: string;
@@ -29,6 +29,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { label: "Trading", href: "/admin/trading", icon: "trading", permission: "trading.read" },
   { label: "Copy trading", href: "/admin/copy", icon: "copy", permission: "trading.read" },
   { label: "Content", href: "/admin/content", icon: "content", permission: "content.read" },
+  { label: "Charts & metrics", href: "/admin/analytics", icon: "analytics", permission: "content.read" },
   { label: "Support", href: "/admin/support", icon: "support", permission: "support.read" },
   { label: "Audit log", href: "/admin/audit", icon: "audit", permission: "audit.read" },
   { label: "Roles", href: "/admin/roles", icon: "roles", permission: "roles.manage" },

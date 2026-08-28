@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Users, BadgeCheck, Wallet, LifeBuoy, ArrowRight, TriangleAlert } from "lucide-react";
-import { getOverview, getSignupTrend, requireStaff } from "@/lib/admin/dal";
+import { BadgeCheck, Wallet, LifeBuoy, ArrowRight, TriangleAlert } from "lucide-react";
+import { getOverview, requireStaff } from "@/lib/admin/dal";
+import { getSurfaceCharts } from "@/lib/analytics/fetch";
+import { ConfiguredChart } from "@/components/data/configured-chart";
 import { StatTile } from "@/components/data/figures";
 import { Section } from "@/components/ui/page";
 import { formatAmount } from "@/lib/format";
-import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -24,8 +25,7 @@ export default async function AdminHome() {
     );
   }
 
-  const [o, trend] = await Promise.all([getOverview(), getSignupTrend(30)]);
-  const peak = Math.max(...trend.map((t) => t.count), 1);
+  const [o, charts] = await Promise.all([getOverview(), getSurfaceCharts("ADMIN_OVERVIEW")]);
 
   // Things that need a human, surfaced before the vanity metrics.
   const queues = [
@@ -77,26 +77,14 @@ export default async function AdminHome() {
         <StatTile label="Reward redemptions" value={o.redemptions.toLocaleString("en-US")} caption={`${o.competitionEntrants} competition entrants`} />
       </div>
 
-      <Section title="Registrations" description="Last 30 days">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4">
-          <div className="flex items-end gap-[3px] h-[110px]">
-            {trend.map((d) => (
-              <div
-                key={d.date}
-                className="flex-1 min-w-0 rounded-t-[2px] bg-accent/70 hover:bg-accent transition-colors"
-                style={{ height: `${Math.max(2, (d.count / peak) * 100)}%` }}
-                title={`${d.date}: ${d.count}`}
-                role="img"
-                aria-label={`${d.date}: ${d.count} registrations`}
-              />
-            ))}
+      {/* Whatever an administrator configured under Charts & metrics, in their order. */}
+      {charts.length > 0 && (
+        <Section title="Charts" description="Configured under Charts & metrics.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {charts.map((c) => <ConfiguredChart key={c.key} chart={c} />)}
           </div>
-          <div className="flex justify-between mt-2 text-[10.5px] text-ink-4 font-[family-name:var(--font-mono)]">
-            <span>{trend[0]?.date}</span>
-            <span>{trend[trend.length - 1]?.date}</span>
-          </div>
-        </div>
-      </Section>
+        </Section>
+      )}
 
       <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
         <TriangleAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
