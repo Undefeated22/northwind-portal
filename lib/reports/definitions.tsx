@@ -34,7 +34,11 @@ export type TransactionRow = {
   status: string;
   createdAt: Date;
   amountMinor: bigint;
+  /** False while a movement has no ledger legs: the amount is expected, not moved. */
+  settled: boolean;
   accountNumber: string | null;
+  /** Asset and network, for movements that came in over a rail. */
+  rail: string | null;
 };
 
 export const transactionColumns: ColumnDef<TransactionRow>[] = [
@@ -53,6 +57,7 @@ export const transactionColumns: ColumnDef<TransactionRow>[] = [
   { key: "amount", header: "Amount", type: { kind: "signedMoney" },
     get: (r) => usd(r.amountMinor), sortable: true, mobileRole: "value" },
   { key: "account", header: "Account", type: { kind: "id" }, get: (r) => r.accountNumber, mobileRole: "meta" },
+  { key: "rail", header: "Network", type: { kind: "text" }, get: (r) => r.rail, mobileRole: "meta" },
   { key: "createdAt", header: "Submitted", type: { kind: "timestamp" },
     get: (r) => r.createdAt, sortable: true, mobileRole: "meta" },
 ];

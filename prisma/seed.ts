@@ -99,6 +99,14 @@ async function main() {
     data: { name: "Standard", profileLabel: "Standard spread" },
   });
 
+  // Rails the seeded deposits arrived on. Crypto only, matching the build
+  // decision — there are no card or bank rails anywhere in this system.
+  const DEPOSIT_RAILS = [
+    { asset: "USDT", network: "TRC20", confirmations: 20 },
+    { asset: "USDC", network: "ARBITRUM", confirmations: 20 },
+    { asset: "BTC", network: "BITCOIN", confirmations: 2 },
+  ] as const;
+
   // ── instruments ────────────────────────────────────────────────────────
   // contractSize is base-currency units per 1.0 lot, and it is NOT the same
   // across asset classes. Using the FX figure everywhere made one lot of gold
@@ -280,12 +288,17 @@ async function main() {
 
     let balance = 0n;
     for (const [i, amount] of opts.deposits.entries()) {
+      const at = day(60 - i * 10);
+      const rail = DEPOSIT_RAILS[i % DEPOSIT_RAILS.length];
       const tx = await db.transaction.create({
         data: {
           userId: opts.userId,
           reference: `TXN-${opts.number}-${i + 1}`,
           kind: "DEPOSIT",
           status: "COMPLETED",
+          // Dated with its legs. Left at the seed's run time, a statement showed
+          // every historic deposit arriving in the same minute today.
+          createdAt: at,
         },
       });
       await db.ledgerEntry.create({
@@ -296,7 +309,30 @@ async function main() {
           scale: 2,
           kind: "DEPOSIT",
           transactionId: tx.id,
-          createdAt: day(60 - i * 10),
+          createdAt: at,
+        },
+      });
+      // The rail record for the same movement. Its amountMinor is the credited
+      // figure, so it agrees with the ledger leg rather than restating it.
+      await db.deposit.create({
+        data: {
+          userId: opts.userId,
+          accountId: acct.id,
+          transactionId: tx.id,
+          asset: rail.asset,
+          network: rail.network,
+          // Marked DEMO on purpose. A hash that looked real would be a
+          // fabricated on-chain record someone could try to look up.
+          txHash: `DEMO${opts.number}${i}${rail.network}`.toLowerCase(),
+          confirmations: rail.confirmations,
+          requiredConfirmations: rail.confirmations,
+          amountMinor: usd(amount),
+          currency: "USD",
+          scale: 2,
+          feeMinor: 0n,
+          status: "COMPLETED",
+          creditedAt: at,
+          createdAt: at,
         },
       });
       balance += usd(amount);

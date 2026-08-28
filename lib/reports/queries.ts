@@ -59,6 +59,10 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
       select: {
         id: true, reference: true, kind: true, status: true, createdAt: true,
         legs: { select: { amountMinor: true, account: { select: { number: true } } } },
+        // The rail behind the movement, for the asset/network column. A
+        // transaction has at most one of these.
+        deposit: { select: { asset: true, network: true, amountMinor: true, account: { select: { number: true } } } },
+        withdrawal: { select: { asset: true, network: true, amountMinor: true, account: { select: { number: true } } } },
       },
     }),
     db.transaction.count({ where }),
@@ -66,16 +70,28 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
   ]);
 
   return {
-    rows: rows.map((t) => ({
-      id: t.id,
-      reference: t.reference,
-      kind: t.kind,
-      status: t.status,
-      createdAt: t.createdAt,
-      // The transaction's amount is the sum of its legs — it has no column of its own.
-      amountMinor: t.legs.reduce((n, e) => n + e.amountMinor, 0n),
-      accountNumber: t.legs[0]?.account.number ?? null,
-    })),
+    rows: rows.map((t) => {
+      const rail = t.deposit ?? t.withdrawal ?? null;
+      const settled = t.legs.length > 0;
+      return {
+        id: t.id,
+        reference: t.reference,
+        kind: t.kind,
+        status: t.status,
+        createdAt: t.createdAt,
+        // The amount is the sum of the legs — a transaction has no column of
+        // its own. A withdrawal that has not been approved yet HAS no legs, and
+        // showing that as "+0.00" read as a settled movement of nothing. Until
+        // it settles, the rail's own figure is shown, negated, as the amount
+        // that will leave.
+        amountMinor: settled
+          ? t.legs.reduce((n, e) => n + e.amountMinor, 0n)
+          : t.withdrawal ? -t.withdrawal.amountMinor : (t.deposit?.amountMinor ?? 0n),
+        settled,
+        accountNumber: t.legs[0]?.account.number ?? rail?.account.number ?? null,
+        rail: rail ? `${rail.asset} · ${rail.network}` : null,
+      };
+    }),
     total,
     unfilteredTotal,
   };
