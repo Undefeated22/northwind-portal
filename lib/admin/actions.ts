@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { personalSchema, addressSchema as kycAddressSchema } from "@/lib/kyc/schema";
 import {
   requirePermission, auditIn, requestIp, AdminError,
 } from "./dal";
@@ -89,6 +90,64 @@ export async function decideKycCase(input: z.infer<typeof decision>): Promise<Ac
       });
       if (outcome === "APPROVED") {
         await tx.user.update({ where: { id: kycCase.userId }, data: { status: "ACTIVE" } });
+
+        // Copy what was actually approved onto the profile.
+        //
+        // The personal and address steps capture legal name, date of birth and
+        // residence into KycStep.payload, and nothing carried them across. So
+        // Profile — the record every screen renders, and the one Settings locks
+        // once verification passes — was never the record that got approved.
+        // The lock guarded a name a reviewer had never seen.
+        const steps = await tx.kycStep.findMany({
+          where: { caseId, key: { in: ["personal", "address"] }, status: "COMPLETE" },
+          select: { key: true, payload: true },
+        });
+        const personal = personalSchema.safeParse(steps.find((x) => x.key === "personal")?.payload);
+        const addr = kycAddressSchema.safeParse(steps.find((x) => x.key === "address")?.payload);
+
+        if (personal.success) {
+          const dob = Date.parse(`${personal.data.dateOfBirth}T00:00:00Z`);
+          await tx.profile.upsert({
+            where: { userId: kycCase.userId },
+            create: {
+              userId: kycCase.userId,
+              givenName: personal.data.givenName,
+              familyName: personal.data.familyName,
+              dateOfBirth: Number.isNaN(dob) ? null : new Date(dob),
+              nationality: personal.data.nationality ?? null,
+              phone: personal.data.phone ?? null,
+            },
+            update: {
+              givenName: personal.data.givenName,
+              familyName: personal.data.familyName,
+              dateOfBirth: Number.isNaN(dob) ? null : new Date(dob),
+              nationality: personal.data.nationality ?? null,
+              phone: personal.data.phone ?? null,
+            },
+          });
+        }
+
+        if (addr.success) {
+          const existingAddress = await tx.address.findFirst({
+            where: { userId: kycCase.userId, kind: "RESIDENTIAL" },
+            select: { id: true },
+          });
+          const data = {
+            line1: addr.data.line1,
+            line2: addr.data.line2 || null,
+            city: addr.data.city,
+            region: addr.data.region || null,
+            postalCode: addr.data.postalCode || null,
+            country: addr.data.country.toUpperCase(),
+          };
+          if (existingAddress) {
+            await tx.address.update({ where: { id: existingAddress.id }, data });
+          } else {
+            await tx.address.create({
+              data: { ...data, userId: kycCase.userId, kind: "RESIDENTIAL", isPrimary: true },
+            });
+          }
+        }
       }
       await tx.notification.create({
         data: {
