@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkTransfer } from "../lib/funding/transfer.js";
+import { reversalLegs, debitedMinor } from "../lib/funding/reversal.js";
 
 /**
  * A rejected withdrawal must give the money back.
@@ -56,28 +57,78 @@ assert.equal(net(submit(AMOUNT, FEE)), -(AMOUNT + FEE), "an approved payout did 
 
 /* ── the real code, not just the model ───────────────────────────────────── */
 
-const admin = readFileSync(new URL("../lib/admin/actions.ts", import.meta.url), "utf8");
-const reject_block = admin.slice(admin.indexOf('if (outcome === "REJECT")'), admin.indexOf("// Four-eyes"));
-assert.ok(reject_block.length > 0, "could not locate the reject path — this check has drifted from the code");
+/* ── the reversal legs themselves ────────────────────────────────────────── */
 
-assert.ok(
-  /tx\.ledgerEntry\.create/.test(reject_block),
-  "the reject path writes no ledger entry: a rejected withdrawal destroys the client's money",
+const W = {
+  accountId: "acct-core",
+  amountMinor: 25_000_00n,
+  feeMinor: 100n,
+  currency: "USD",
+  scale: 2,
+  transactionId: "txn-w1",
+};
+
+const legs = reversalLegs(W, "Address could not be verified");
+
+// A regex on the source could see none of the following, and mutation testing
+// proved it: crediting a different account and halving the amount both passed.
+assert.equal(legs.length, 2, "a withdrawal with a fee must reverse both legs");
+
+const amountLeg = legs.find((l) => l.kind === "WITHDRAWAL");
+const feeLeg = legs.find((l) => l.kind === "FEE");
+assert.ok(amountLeg && feeLeg, "the reversal is missing the amount or the fee leg");
+
+// The RIGHT account.
+assert.equal(amountLeg.accountId, W.accountId, "the reversal was credited to a different account — the client's money is still gone");
+assert.equal(feeLeg.accountId, W.accountId, "the fee was returned to a different account");
+
+// The RIGHT amount, exactly — not half, not rounded.
+assert.equal(amountLeg.amountMinor, W.amountMinor, "the reversal did not return the full amount");
+assert.equal(feeLeg.amountMinor, W.feeMinor, "the reversal did not return the full fee");
+
+// The right DIRECTION. A negative leg would debit again.
+assert.ok(amountLeg.amountMinor > 0n, "the reversal debits the account a second time");
+assert.ok(feeLeg.amountMinor > 0n, "the fee reversal debits the account a second time");
+
+// The submit debit and its reversal must net to exactly zero.
+assert.equal(
+  debitedMinor(W) - legs.reduce((n, l) => n + l.amountMinor, 0n), 0n,
+  "the reversal does not cancel the submit-time debit",
 );
+
+// Currency and scale must match the account, or the composite FK matches no row.
+assert.equal(amountLeg.currency, W.currency);
+assert.equal(amountLeg.scale, W.scale);
+
+// One transaction, so the pair is reconcilable on a statement.
+assert.equal(amountLeg.transactionId, W.transactionId);
+assert.equal(feeLeg.transactionId, W.transactionId);
+
+// The reason the operator typed reaches the statement.
+assert.match(amountLeg.memo, /Address could not be verified/, "the rejection reason is not on the ledger row");
+
+/* ── a zero-fee withdrawal reverses one leg, not two ─────────────────────── */
+
+const noFee = reversalLegs({ ...W, feeMinor: 0n }, "Duplicate request");
+assert.equal(noFee.length, 1, "a fee that was never charged was reversed — the client is credited money they never paid");
+assert.equal(noFee[0].kind, "WITHDRAWAL");
+assert.equal(debitedMinor({ ...W, feeMinor: 0n }) - noFee[0].amountMinor, 0n);
+
+/* ── the action must route through it ────────────────────────────────────── */
+
+const admin = readFileSync(new URL("../lib/admin/actions.ts", import.meta.url), "utf8");
+const rejectBlock = admin.slice(admin.indexOf('if (outcome === "REJECT")'), admin.indexOf("// Four-eyes"));
+assert.ok(rejectBlock.length > 0, "could not locate the reject path — this check has drifted from the code");
 assert.ok(
-  /amountMinor:\s*w\.amountMinor/.test(reject_block),
-  "the reject path does not return the withdrawal amount",
-);
-assert.ok(
-  /w\.feeMinor\s*>\s*0n/.test(reject_block),
-  "the reject path does not return the fee",
+  /reversalLegs\(/.test(rejectBlock),
+  "the reject path no longer builds its legs from reversalLegs — the reversal has been reinlined and this check is blind to it again",
 );
 // Append-only: a reversal is a new row, never an edit or a delete of the debit.
 assert.ok(
-  !/ledgerEntry\.(delete|deleteMany|update|updateMany)/.test(reject_block),
+  !/ledgerEntry\.(delete|deleteMany|update|updateMany)/.test(rejectBlock),
   "the reject path mutates or deletes a ledger row — the ledger is append-only",
 );
-
+// The claim only holds while the debit really happens at submit.
 const funding = readFileSync(new URL("../lib/funding/actions.ts", import.meta.url), "utf8");
 assert.ok(
   /amountMinor:\s*-quote\.amountMinor/.test(funding),

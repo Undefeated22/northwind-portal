@@ -9,6 +9,7 @@ import {
   requirePermission, auditIn, requestIp, AdminError,
 } from "./dal";
 import { FOUR_EYES_THRESHOLD_MINOR, ROLE_PERMISSIONS, PERMISSIONS } from "./permissions";
+import { reversalLegs } from "@/lib/funding/reversal";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -224,34 +225,20 @@ export async function decideWithdrawal(
 
         // Give the money back.
         //
-        // submitWithdrawal debits the ledger the moment the request is raised,
-        // so the funds have already left the derived balance. Rejecting used to
-        // change three statuses and stop, which destroyed the client's money:
-        // the debit stayed and nothing ever offset it.
-        //
-        // The ledger is append-only, so this is a NEW compensating leg rather
-        // than an edit — the original debit stays on the statement beside its
-        // reversal. Same kinds as the original legs, so every aggregate built on
-        // them (the withdrawals-per-day metric, lifetime totals) nets to zero
-        // for a payout that never happened.
-        await tx.ledgerEntry.create({
-          data: {
-            accountId: w.accountId, amountMinor: w.amountMinor,
-            currency: w.currency, scale: w.scale,
-            kind: "WITHDRAWAL", transactionId: w.transactionId,
-            memo: `Reversal — withdrawal rejected: ${reason.trim()}`,
-          },
-        });
-        if (w.feeMinor > 0n) {
-          await tx.ledgerEntry.create({
-            data: {
-              accountId: w.accountId, amountMinor: w.feeMinor,
-              currency: w.currency, scale: w.scale,
-              kind: "FEE", transactionId: w.transactionId,
-              memo: "Reversal — withdrawal rejected, fee returned",
+        // The legs live in lib/funding/reversal.ts so a check can assert on the
+        // account, the sign and the magnitude. As source text, a regex could see
+        // none of those: crediting a different account and returning half the
+        // payout both passed the check that certified this.
+        await tx.ledgerEntry.createMany({
+          data: reversalLegs(
+            {
+              accountId: w.accountId, amountMinor: w.amountMinor, feeMinor: w.feeMinor,
+              currency: w.currency, scale: w.scale, transactionId: w.transactionId,
             },
-          });
-        }
+            reason.trim(),
+          ),
+        });
+
         await tx.notification.create({
           data: {
             userId: w.userId, channel: "FUNDING", title: "Withdrawal rejected",
