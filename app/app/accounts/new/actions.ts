@@ -10,7 +10,11 @@ import { requireUser } from "@/lib/auth/dal";
 const schema = z.object({
   kind: z.enum(["LIVE", "DEMO"]),
   accountType: z.enum(["standard", "raw"]),
-  currency: z.enum(["USD", "EUR", "GBP", "AUD"]),
+  // USD only, deliberately. FxRate holds no rates, so a EUR account would be
+  // added to USD accounts at an implied 1:1 in every total on the dashboard,
+  // the admin overview and the withdrawal screen. Offering a currency the system
+  // cannot convert is worse than offering one currency.
+  currency: z.enum(["USD"]),
   leverage: z.coerce.number().int().refine((v) => [50, 100, 200, 400, 500].includes(v), "Unsupported leverage"),
   nickname: z.string().min(1, "Give the account a name").max(40),
 });

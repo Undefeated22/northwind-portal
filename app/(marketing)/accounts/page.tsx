@@ -31,7 +31,7 @@ export default function AccountsPage() {
             title="Demo account"
             body={
               <ul className="flex flex-col gap-1.5">
-                {["1,000,000 in simulated funds", "Instant — no verification needed", "Every instrument and tool", "Resets on request"].map((f) => (
+                {["10,000 in simulated funds", "Instant — no verification needed", "Every instrument and tool", "Resets on request"].map((f) => (
                   <li key={f} className="flex items-center gap-2"><Check className="size-4 text-pos shrink-0" aria-hidden />{f}</li>
                 ))}
               </ul>

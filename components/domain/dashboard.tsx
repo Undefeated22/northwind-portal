@@ -15,9 +15,14 @@ import { EmptyState } from "@/components/ui/states";
 import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatAmount, formatRelative } from "@/lib/format";
-import { ALLOCATION } from "@/lib/demo/data";
 
-const m = (minor: bigint, scale = 2) => formatAmount({ minor, currency: "USD", scale });
+/**
+ * Totals carry the currency getPortfolio derived, not a literal. When accounts
+ * disagree the sum has no single currency, so none is shown rather than a
+ * wrong one — an implied 1:1 rate is the failure this codebase does not make.
+ */
+const money = (minor: bigint, currency: string | null, scale = 2) =>
+  formatAmount({ minor, currency: currency ?? "USD", scale });
 const major = (minor: bigint, scale = 2) => Number(minor) / 10 ** scale;
 
 const ACTIVITY_ICON: Record<string, typeof Receipt> = {
@@ -31,6 +36,16 @@ const ACTIVITY_ICON: Record<string, typeof Receipt> = {
   REWARD: Gift,
   PROMOTION: Gift,
   COMPETITION: Trophy,
+};
+
+/** FX is an acronym; title-casing it produces "Fx". */
+const ASSET_CLASS_LABEL: Record<string, string> = {
+  FX: "FX",
+  METALS: "Metals",
+  INDICES: "Indices",
+  CRYPTO: "Crypto",
+  ENERGY: "Energy",
+  SHARES: "Shares",
 };
 
 export async function Dashboard() {
@@ -70,17 +85,17 @@ export async function Dashboard() {
 
       {/* Money first — the question every user opens the portal to answer. */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatTile label="Total equity" value={m(totals.equityMinor)} unit="USD" delta={dayPnl} deltaKind="money" caption="floating" emphasis />
-        <StatTile label="Balance" value={m(totals.balanceMinor)} unit="USD" caption="settled funds" />
-        <StatTile label="Free margin" value={m(totals.freeMarginMinor)} unit="USD" caption={`${m(totals.usedMarginMinor)} in use`} />
+        <StatTile label="Total equity" value={money(totals.equityMinor, totals.currency)} unit={totals.currency ?? ""} delta={dayPnl} deltaKind="money" caption="floating" emphasis />
+        <StatTile label="Balance" value={money(totals.balanceMinor, totals.currency)} unit={totals.currency ?? ""} caption="settled funds" />
+        <StatTile label="Free margin" value={money(totals.freeMarginMinor, totals.currency)} unit={totals.currency ?? ""} caption={`${money(totals.usedMarginMinor, totals.currency)} in use`} />
         <StatTile
           label="Floating P&L"
-          value={m(totals.floatingMinor < 0n ? -totals.floatingMinor : totals.floatingMinor)}
-          unit="USD"
+          value={money(totals.floatingMinor < 0n ? -totals.floatingMinor : totals.floatingMinor, totals.currency)}
+          unit={totals.currency ?? ""}
           delta={totals.equityMinor ? (Number(totals.floatingMinor) / Number(totals.equityMinor)) * 100 : 0}
           caption="of equity"
         />
-        <StatTile label="Lifetime P&L" value={m(totals.totalPnlMinor)} unit="USD" caption="realised + floating" />
+        <StatTile label="Lifetime P&L" value={money(totals.totalPnlMinor, totals.currency)} unit={totals.currency ?? ""} caption="realised + floating" />
         <StatTile label="Accounts" value={String(totals.accountCount)} caption={`${totals.openPositions} open positions`} />
       </div>
 
@@ -125,14 +140,20 @@ export async function Dashboard() {
             />
           )}
 
-          {totals.openPositions > 0 && (
+          {totals.openPositions > 0 && totals.exposureByClass.length > 0 && (
             <div className="bg-surface border border-line rounded-[10px] shadow-e1">
               <div className="px-4 py-3 border-b border-line">
                 <h2 className="text-[14px] font-semibold text-ink">Exposure by asset class</h2>
                 <p className="text-[12.5px] text-ink-3 mt-0.5">Share of used margin</p>
               </div>
               <div className="p-4">
-                <AllocationDonut data={ALLOCATION} />
+                <AllocationDonut
+                  data={totals.exposureByClass.map((e, i) => ({
+                    label: ASSET_CLASS_LABEL[e.assetClass] ?? e.assetClass,
+                    value: (Number(e.marginMinor) / Number(totals.usedMarginMinor || 1n)) * 100,
+                    slot: (i % 5) + 1,
+                  }))}
+                />
               </div>
             </div>
           )}

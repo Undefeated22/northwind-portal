@@ -29,7 +29,7 @@ import { money, toNumber, type Money } from "@/lib/format";
 
 /* ------------------------------------------------------------------ types */
 
-/** Matches the five validated categorical chart slots in `lib/demo/data.ts`. */
+/** Matches the five validated categorical chart slots in the theme. */
 export type AssetClass = "fx" | "metals" | "indices" | "crypto" | "energy";
 
 export type Timeframe = "M1" | "M5" | "M15" | "M30" | "H1" | "H4" | "D1" | "W1";

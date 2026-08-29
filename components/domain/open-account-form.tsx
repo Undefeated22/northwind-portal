@@ -35,7 +35,7 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
           <div className="grid gap-2.5 sm:grid-cols-2">
             {([
               { v: "LIVE" as const, icon: ShieldCheck, title: "Live account", body: "Real funds, real execution.", locked: !verified },
-              { v: "DEMO" as const, icon: FlaskConical, title: "Demo account", body: "1,000,000 in simulated funds.", locked: false },
+              { v: "DEMO" as const, icon: FlaskConical, title: "Demo account", body: "10,000 in simulated funds.", locked: false },
             ]).map((o) => (
               <label
                 key={o.v}
@@ -81,9 +81,9 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
             </Select>
           </Field>
 
-          <Field label="Base currency" htmlFor="currency" required error={state.fieldErrors?.currency} hint="Cannot be changed later.">
+          <Field label="Base currency" htmlFor="currency" required error={state.fieldErrors?.currency} hint="Cannot be changed later. Only USD is available while the platform holds no exchange rates.">
             <Select name="currency" defaultValue="USD">
-              {["USD", "EUR", "GBP", "AUD"].map((c) => <option key={c} value={c}>{c}</option>)}
+              {["USD"].map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </Field>
 
@@ -121,7 +121,7 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
         <ol className="flex flex-col gap-2.5">
           {[
             ["Account created", "Immediately, with its own number."],
-            [kind === "DEMO" ? "Simulated funds credited" : "Fund the account", kind === "DEMO" ? "1,000,000 in practice capital." : "Deposit from the funding page."],
+            [kind === "DEMO" ? "Simulated funds credited" : "Fund the account", kind === "DEMO" ? "10,000 in practice capital." : "Deposit from the funding page."],
             ["Start trading", "The terminal picks it up straight away."],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">

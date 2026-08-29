@@ -200,7 +200,12 @@ export const getPortfolio = cache(async () => {
       ledgerEntries: { select: { amountMinor: true, kind: true } },
       positions: {
         where: { closedAt: null },
-        select: { unrealisedPnlMinor: true, marginMinor: true },
+        // The asset class comes along so exposure can be derived rather than
+        // fixtured. It costs one join on data already being read.
+        select: {
+          unrealisedPnlMinor: true, marginMinor: true,
+          instrument: { select: { assetClass: true } },
+        },
       },
     },
   });
@@ -237,6 +242,19 @@ export const getPortfolio = cache(async () => {
 
   const sum = (pick: (r: (typeof rows)[number]) => bigint) => rows.reduce((n, r) => n + pick(r), 0n);
 
+  // Used margin grouped by the instrument's asset class, largest first. This
+  // was a hardcoded five-slice fixture shown under a heading that claimed it was
+  // the signed-in client's own exposure.
+  const byClass = new Map<string, bigint>();
+  for (const a of accounts) {
+    for (const p of a.positions) {
+      byClass.set(p.instrument.assetClass, (byClass.get(p.instrument.assetClass) ?? 0n) + p.marginMinor);
+    }
+  }
+  const exposureByClass = [...byClass.entries()]
+    .sort((x, y) => (y[1] > x[1] ? 1 : y[1] < x[1] ? -1 : 0))
+    .map(([assetClass, marginMinor]) => ({ assetClass, marginMinor }));
+
   return {
     accounts: rows,
     totals: {
@@ -247,6 +265,17 @@ export const getPortfolio = cache(async () => {
       freeMarginMinor: sum((r) => r.freeMarginMinor),
       totalPnlMinor: sum((r) => r.totalPnlMinor),
       openPositions: rows.reduce((n, r) => n + r.openPositions, 0),
+      exposureByClass,
+      /**
+       * The currency these totals are actually in, or null when the accounts
+       * disagree. Summing minor units across currencies applies an implied 1:1
+       * rate; callers must not label such a total with a currency, and nothing
+       * here invents one.
+       */
+      currency: (() => {
+        const set = new Set(rows.map((r) => r.currency));
+        return set.size === 1 ? [...set][0] : null;
+      })(),
       accountCount: rows.length,
     },
   };
