@@ -6,6 +6,7 @@ import { Section } from "@/components/ui/page";
 import { Forbidden } from "@/components/admin/forbidden";
 import { StatTile } from "@/components/data/figures";
 import { getSurfaceCharts } from "@/lib/analytics/fetch";
+import { StudyRow, HouseStudyForm } from "@/components/admin/chart-study-controls";
 import { ConfiguredChart } from "@/components/data/configured-chart";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
@@ -21,8 +22,19 @@ export default async function AdminTradingPage() {
   const gate = await checkPermission("trading.read");
   if (!gate.ok) return <Forbidden needed={gate.message} />;
 
-  const [charts, orders, positions, instruments, counts] = await Promise.all([
+  const canWriteContent = (await checkPermission("content.write")).ok;
+  const [charts, studies, orders, positions, instruments, counts] = await Promise.all([
     getSurfaceCharts("ADMIN_TRADING"),
+    // Every overlay on every client's chart, house defaults included.
+    db.chartStudy.findMany({
+      orderBy: [{ instrumentId: "asc" }, { userId: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true, kind: true, period: true, priceMinor: true, colorSlot: true, label: true, userId: true,
+        instrument: { select: { symbol: true, priceScale: true } },
+        user: { select: { email: true, profile: { select: { displayName: true } } } },
+        createdBy: { select: { profile: { select: { displayName: true } } } },
+      },
+    }),
     db.order.findMany({
       orderBy: { placedAt: "desc" },
       take: 40,
@@ -87,6 +99,51 @@ export default async function AdminTradingPage() {
           {charts.map((c) => <ConfiguredChart key={c.key} chart={c} />)}
         </div>
       )}
+
+      <Section
+        title={`Chart overlays (${studies.length})`}
+        description="Moving averages and price levels on client charts. A house overlay has no owner and appears on every client's chart for that instrument."
+      >
+        <div className="flex flex-col gap-3">
+          {canWriteContent && (
+            <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4">
+              <HouseStudyForm symbols={instruments.map((i) => i.symbol)} />
+            </div>
+          )}
+          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+            {studies.length ? (
+              <ul className="divide-y divide-line">
+                {studies.map((r) => (
+                  <StudyRow
+                    key={r.id}
+                    canWrite={canWriteContent}
+                    study={{
+                      id: r.id,
+                      symbol: r.instrument.symbol,
+                      kind: r.kind as "SMA" | "EMA" | "LEVEL",
+                      period: r.period,
+                      priceText:
+                        r.priceMinor !== null
+                          ? `${r.priceMinor / 10n ** BigInt(r.instrument.priceScale)}.${(r.priceMinor % 10n ** BigInt(r.instrument.priceScale)).toString().padStart(r.instrument.priceScale, "0")}`
+                          : null,
+                      colorSlot: r.colorSlot,
+                      label: r.label,
+                      owner: r.userId ? (r.user?.profile?.displayName ?? r.user?.email ?? r.userId) : null,
+                      placedBy: r.createdBy?.profile?.displayName ?? null,
+                    }}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={Layers}
+                title="No overlays"
+                description="Nothing has been drawn on a chart yet, and no house default is set."
+              />
+            )}
+          </div>
+        </div>
+      </Section>
 
       <Section title={`Open positions (${positions.length})`}>
         <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">

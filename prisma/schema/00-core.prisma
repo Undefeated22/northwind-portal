@@ -46,7 +46,8 @@ model User {
 
   @@index([status])
   @@index([createdAt])
-  chartStudies         ChartStudy[]
+  chartStudies         ChartStudy[] @relation("ChartStudyOwner")
+  chartStudiesAuthored ChartStudy[] @relation("ChartStudyAuthor")
 }
 
 model TradingAccount {

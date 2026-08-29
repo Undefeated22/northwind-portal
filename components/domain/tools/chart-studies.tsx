@@ -14,6 +14,8 @@ export type StudyView = {
   priceText: string | null;
   colorSlot: number;
   label: string | null;
+  /** Placed by the back office, on every client's chart. Not the client's to remove. */
+  house: boolean;
 };
 
 /**
@@ -47,7 +49,7 @@ export function ChartStudies({
         symbol, kind,
         period: kind === "LEVEL" ? undefined : period,
         price: kind === "LEVEL" ? price : undefined,
-        colorSlot: (studies.length % 5) + 1,
+        colorSlot: (studies.filter((s) => !s.house).length % 5) + 1,
         label: label || undefined,
       });
       setResult(r);
@@ -76,13 +78,21 @@ export function ChartStudies({
               {s.kind === "LEVEL" ? s.priceText : `${s.kind} ${s.period}`}
             </span>
             {s.label && <span className="text-ink-3">· {s.label}</span>}
-            <button
-              type="button" onClick={() => drop(s.id)} disabled={pending}
-              aria-label={`Remove ${s.kind === "LEVEL" ? `level at ${s.priceText}` : `${s.kind} ${s.period}`}`}
-              className="grid place-items-center size-4 rounded text-ink-4 hover:text-neg hover:bg-neg-soft disabled:opacity-40"
-            >
-              <X className="size-3" aria-hidden />
-            </button>
+            {s.house ? (
+              // No remove control, because the server refuses it. A button that
+              // is always rejected is worse than no button.
+              <span className="text-[10px] uppercase tracking-[0.06em] text-ink-4 pr-1" title="Placed by Northwind on every client's chart">
+                house
+              </span>
+            ) : (
+              <button
+                type="button" onClick={() => drop(s.id)} disabled={pending}
+                aria-label={`Remove ${s.kind === "LEVEL" ? `level at ${s.priceText}` : `${s.kind} ${s.period}`}`}
+                className="grid place-items-center size-4 rounded text-ink-4 hover:text-neg hover:bg-neg-soft disabled:opacity-40"
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            )}
           </span>
         ))}
         <Button variant="quiet" size="sm" onClick={() => setOpen((v) => !v)} disabled={pending}>

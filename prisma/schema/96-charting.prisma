@@ -4,7 +4,10 @@
 /// keying only by user would show every drawing on every chart.
 model ChartStudy {
   id           String     @id @default(cuid())
-  userId       String
+  /// NULL means a HOUSE DEFAULT — an overlay the back office placed, shown on
+  /// every client's chart for this instrument. A client cannot delete one,
+  /// because it is not theirs; only staff with content.write can.
+  userId       String?
   instrumentId String
   kind         StudyKind
   /// Indicator period, e.g. 20 for a 20-bar moving average. Null for drawings.
@@ -18,10 +21,14 @@ model ChartStudy {
   label        String?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Who placed a house default, for the audit trail. Null for a client's own.
+  createdByUserId String?
+  user            User?   @relation("ChartStudyOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy       User?   @relation("ChartStudyAuthor", fields: [createdByUserId], references: [id], onDelete: SetNull)
   instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
 
   @@index([userId, instrumentId])
+  @@index([instrumentId, userId])
 }
 
 enum StudyKind {

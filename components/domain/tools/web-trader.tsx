@@ -76,9 +76,14 @@ export async function WebTraderTool() {
   const chartedInstrument = tradable.find((i) => i.symbol === primary.symbol);
   const studyRows = chartedInstrument
     ? await db.chartStudy.findMany({
-        where: { userId: user.id, instrument: { symbol: primary.symbol } },
-        orderBy: { createdAt: "asc" },
-        select: { id: true, kind: true, period: true, priceMinor: true, colorSlot: true, label: true },
+        // The client's own overlays AND the house defaults, which have no owner.
+        where: {
+          instrument: { symbol: primary.symbol },
+          OR: [{ userId: user.id }, { userId: null }],
+        },
+        // House defaults first, so the client's own drawings sit on top of them.
+        orderBy: [{ userId: "asc" }, { createdAt: "asc" }],
+        select: { id: true, kind: true, period: true, priceMinor: true, colorSlot: true, label: true, userId: true },
       })
     : [];
 
@@ -93,6 +98,7 @@ export async function WebTraderTool() {
     priceText: r.priceMinor !== null ? priceText(r.priceMinor, candles.digits) : null,
     colorSlot: r.colorSlot,
     label: r.label,
+    house: r.userId === null,
   }));
   // BigInt cannot cross into the SVG helper as-is; the overlay maths runs here.
   const overlays = studyRows.map((r) => ({
