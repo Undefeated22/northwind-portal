@@ -50,12 +50,16 @@ export const getConsent = cache(async (integration: IntegrationView): Promise<Co
 
   const latest = await db.thirdPartyConsent.findFirst({
     where: { integrationId: integration.id, userId },
-    orderBy: { acceptedAt: "desc" },
+    // Total ordering. A re-consent flow revokes and re-grants inside one
+    // transaction, so both rows share an acceptedAt and a date-only sort could
+    // hand back the grant — resolving a revoked user as granted and mounting the
+    // vendor tool. Same discipline paging.ts requires of its cursor.
+    orderBy: [{ acceptedAt: "desc" }, { id: "desc" }],
     select: { action: true, termsVersion: true, acceptedAt: true },
   });
 
   // The decision lives in ./consent-resolve so a check can exercise it.
-  return resolveConsent(integration.currentTermsVersion, latest as never);
+  return resolveConsent(integration.currentTermsVersion, latest);
 });
 
 /** Every integration the user has ever consented to — for the security centre. */

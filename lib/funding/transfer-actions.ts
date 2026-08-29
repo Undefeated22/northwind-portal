@@ -127,11 +127,14 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
 
       // The two legs share a transactionId, so they can always be reconciled.
       await tx.ledgerEntry.createMany({
-        data: transferLegs(from.id, to.id, amountMinor, transaction.id).map((leg) => ({
-          ...leg,
-          currency: from.currency,
-          scale: from.scale,
-        })),
+        // Each leg carries its own account's currency and scale — they form the
+        // composite FK, and the sender's scale on the credit leg points at no row.
+        data: transferLegs(
+          { id: from.id, currency: from.currency, scale: from.scale },
+          { id: to.id, currency: to.currency, scale: to.scale },
+          amountMinor,
+          transaction.id,
+        ),
       });
 
       await tx.notification.create({

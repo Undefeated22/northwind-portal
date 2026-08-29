@@ -21,6 +21,13 @@ assert.ok(
   src.includes("const BY_KEY = new Map(SOURCES.map((s) => [s.key, s]))"),
   "getSource is no longer a fixed Map lookup — a sourceKey may now be interpreted rather than resolved",
 );
+// Pinning the Map's construction is not enough: a `?? SOURCES[0]` on the lookup
+// resolves ANY unknown key to a real source, turning the whitelist into a
+// suggestion, and left the line above untouched.
+assert.ok(
+  /getSource = \(key: string\): SourceDef \| undefined => BY_KEY\.get\(key\);/.test(src),
+  "getSource no longer returns the bare Map lookup — an unknown sourceKey may now fall back to a real source",
+);
 
 const keys = [...src.matchAll(/^\s{4}key: "([^"]+)",$/gm)].map((m) => m[1]);
 assert.ok(keys.length >= 10, `only ${keys.length} sources parsed — the check's parse has drifted from the file`);

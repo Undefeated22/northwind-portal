@@ -50,19 +50,32 @@ export function checkTransfer(input: {
 export type TransferLeg = {
   accountId: string;
   amountMinor: bigint;
+  currency: string;
+  scale: number;
   kind: "TRANSFER_OUT" | "TRANSFER_IN";
   transactionId: string;
 };
 
-/** The two legs of one movement. They must sum to zero and share a transaction. */
+export type TransferSide = { id: string; currency: string; scale: number };
+
+/**
+ * The two legs of one movement. They must sum to zero and share a transaction.
+ *
+ * Each leg carries ITS OWN account's currency and scale. LedgerEntry's foreign
+ * key is the composite (accountId, currency, scale), so stamping the sender's
+ * scale onto the credit leg leaves it pointing at no parent row: the insert
+ * fails, the transaction rolls back, and the client is told the transfer "could
+ * not be completed" with no reason. `scale` is an independent column, so two USD
+ * accounts can legitimately differ on it.
+ */
 export function transferLegs(
-  fromAccountId: string,
-  toAccountId: string,
+  from: TransferSide,
+  to: TransferSide,
   amountMinor: bigint,
   transactionId: string,
 ): [TransferLeg, TransferLeg] {
   return [
-    { accountId: fromAccountId, amountMinor: -amountMinor, kind: "TRANSFER_OUT", transactionId },
-    { accountId: toAccountId, amountMinor, kind: "TRANSFER_IN", transactionId },
+    { accountId: from.id, amountMinor: -amountMinor, currency: from.currency, scale: from.scale, kind: "TRANSFER_OUT", transactionId },
+    { accountId: to.id, amountMinor, currency: to.currency, scale: to.scale, kind: "TRANSFER_IN", transactionId },
   ];
 }

@@ -8,7 +8,7 @@ import { fourEyesDecision } from "./four-eyes";
 import {
   requirePermission, auditIn, requestIp, AdminError,
 } from "./dal";
-import { FOUR_EYES_THRESHOLD_MINOR, ROLE_PERMISSIONS } from "./permissions";
+import { FOUR_EYES_THRESHOLD_MINOR, ROLE_PERMISSIONS, PERMISSIONS } from "./permissions";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -284,7 +284,14 @@ export async function decideWithdrawal(
         throw new AdminError("conflict", "You gave the first approval — the second must come from someone else.");
       }
       if (decision === "refused_no_permission") {
-        throw new AdminError("forbidden", 'Your role does not include "Release an approved withdrawal".');
+        // Built from the catalogue, exactly as requirePermission does. Replacing
+        // that call with a boolean let me hardcode a label — "Release an approved
+        // withdrawal" — that exists nowhere in PERMISSIONS, so the sentence told
+        // an operator to ask for a capability with no name.
+        throw new AdminError(
+          "forbidden",
+          `Your role does not include "${PERMISSIONS["withdrawals.second_approve"]}".`,
+        );
       }
 
       const needsSecond = w.amountMinor >= FOUR_EYES_THRESHOLD_MINOR;

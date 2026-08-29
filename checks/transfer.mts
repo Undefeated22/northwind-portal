@@ -25,7 +25,12 @@ const base = {
 
 /* ── double entry ────────────────────────────────────────────────────────── */
 
-const legs = transferLegs(A, B, 50_000n, "txn-1");
+const legs = transferLegs(
+  { id: A, currency: "USD", scale: 2 },
+  { id: B, currency: "USD", scale: 2 },
+  50_000n,
+  "txn-1",
+);
 assert.equal(legs.length, 2, "a transfer must have exactly two legs");
 assert.equal(
   legs.reduce((n, l) => n + l.amountMinor, 0n), 0n,
@@ -44,6 +49,20 @@ assert.equal(
   "the legs do not share a transaction — the pair can never be reconciled",
 );
 assert.ok(legs[0].transactionId, "the legs carry no transaction id");
+
+// Each leg must carry ITS OWN account's currency and scale: LedgerEntry's FK is
+// the composite (accountId, currency, scale), so the sender's scale on the
+// credit leg points at no parent row and the whole transfer rolls back.
+const crossScale = transferLegs(
+  { id: A, currency: "USD", scale: 2 },
+  { id: B, currency: "USD", scale: 4 },
+  50_000n,
+  "txn-2",
+);
+assert.equal(crossScale[0].scale, 2, "the debit leg lost the sender's scale");
+assert.equal(crossScale[1].scale, 4, "the credit leg carries the SENDER's scale — its composite FK matches no account");
+assert.equal(crossScale[0].currency, "USD");
+assert.equal(crossScale[1].currency, "USD");
 
 /* ── free margin is the ceiling, not balance ─────────────────────────────── */
 
