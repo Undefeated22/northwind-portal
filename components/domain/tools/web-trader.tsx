@@ -5,9 +5,10 @@ import { getPortfolio, requireUser } from "@/lib/auth/dal";
 import { ToolPanel } from "../provider-frame";
 import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
 import { ChartStudies } from "./chart-studies";
-import { LiveQuotes, StreamStatus } from "./live-quotes";
+import { LiveQuotes } from "./live-quotes";
+import { LiveChart } from "./live-chart";
 import { sma, ema, levelPosition } from "@/lib/trading/studies";
-import { CHART_BARS } from "@/lib/trading/chart-window";
+import { getFeedSettings } from "@/lib/market/feed";
 import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/lib/format";
 
@@ -48,6 +49,7 @@ export async function WebTraderTool() {
   });
 
   const user = await requireUser();
+  const feed = await getFeedSettings();
   const [quotes, portfolio] = await Promise.all([
     mockMarketDataProvider.getQuotes(watchOrder(tradable.map((i) => i.symbol))),
     getPortfolio(),
@@ -65,12 +67,19 @@ export async function WebTraderTool() {
       </ToolPanel>
     );
   }
+  // Timeframe and bar count come from the back office. The span has to scale
+  // with the timeframe, or a D1 chart over one week draws five candles.
+  const TF_MINUTES: Record<string, number> = { M5: 5, M15: 15, H1: 60, H4: 240, D1: 1440 };
+  const chartTo = new Date(Date.UTC(2026, 7, 27, 9, 0, 0));
+  const chartFrom = new Date(
+    chartTo.getTime() - feed.bars * (TF_MINUTES[feed.timeframe] ?? 60) * 60_000,
+  );
   const candles = await mockMarketDataProvider.getCandles(
     primary.symbol,
-    "H1",
-    new Date(Date.UTC(2026, 7, 20)),
-    new Date(Date.UTC(2026, 7, 27)),
-    { limit: CHART_BARS },
+    feed.timeframe as never,
+    chartFrom,
+    chartTo,
+    { limit: feed.bars },
   );
   const account = portfolio.accounts[0];
 
@@ -165,32 +174,31 @@ export async function WebTraderTool() {
       </ToolPanel>
 
       {/* ── chart ────────────────────────────────────────────────────── */}
-      <ToolPanel
-        title={`${primary.symbol} · H1`}
-        action={
-          <div className="flex items-center gap-2">
-            <span className="font-[family-name:var(--font-mono)] tabular-nums text-[13px] text-ink">
-              {price(primary.mid.minor, primary.mid.scale)}
-            </span>
-            <Badge tone={primary.sessionOpen ? "positive" : "neutral"}>
-              {primary.sessionOpen ? "Open" : "Closed"}
-            </Badge>
-          </div>
-        }
-      >
-        <div className="p-3">
-          <CandleChart bars={candles.bars} digits={candles.digits} overlays={overlays} />
-          <div className="mt-2">
-            <ChartStudies
-              symbol={primary.symbol}
-              priceScale={candles.digits}
-              studies={studies}
-            />
-          </div>
-          <div className="flex items-center justify-between mt-2 text-[11px] text-ink-3">
-            <span>{candles.bars.length} bars</span>
-            {candles.truncated && <span className="text-warn">Range truncated — narrow the window</span>}
-          </div>
+      <ToolPanel title="Chart" action={<Badge tone="demo">Simulated feed</Badge>}>
+        <LiveChart
+          symbols={tradable.map((i) => i.symbol)}
+          initialSymbol={primary.symbol}
+          initialTimeframe={feed.timeframe}
+          initialDigits={candles.digits}
+          streaming={feed.streaming}
+          initialBars={candles.bars.map((b) => ({
+            t: b.time,
+            o: b.open.toString(),
+            h: b.high.toString(),
+            l: b.low.toString(),
+            c: b.close.toString(),
+          }))}
+          overlays={studyRows.map((r) => ({
+            id: r.id,
+            kind: r.kind as "SMA" | "EMA" | "LEVEL",
+            period: r.period,
+            priceMinor: r.priceMinor?.toString() ?? null,
+            colorSlot: r.colorSlot,
+            house: r.userId === null,
+          }))}
+        />
+        <div className="px-3 pb-3">
+          <ChartStudies symbol={primary.symbol} priceScale={candles.digits} studies={studies} />
         </div>
       </ToolPanel>
 
