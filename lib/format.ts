@@ -92,16 +92,15 @@ export const formatDate = (d: Date | string, timeZone: string = DEFAULT_TZ) => {
 
 /** "3 min ago" / "in 2 days" — for notifications and countdowns. */
 /**
- * Relative time against an explicit clock.
+ * Relative time.
  *
- * `nowMs` exists because this is called inside client components that are
- * server-rendered first: reading Date.now() in both places produces two
- * different strings for the same row and React reports a hydration mismatch.
- * Server components can omit it — they render once.
+ * Server components can call this directly — they render once. A CLIENT
+ * component that is server-rendered first must use <RelativeTime> instead, or
+ * the two renders compute from different clocks and React reports a mismatch.
  */
-export function formatRelative(d: Date | string, nowMs?: number) {
+export function formatRelative(d: Date | string) {
   const then = (typeof d === "string" ? new Date(d) : d).getTime();
-  const diff = then - (nowMs ?? Date.now());
+  const diff = then - Date.now();
   const abs = Math.abs(diff);
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const units: [Intl.RelativeTimeFormatUnit, number][] = [

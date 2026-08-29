@@ -4,7 +4,8 @@ import * as React from "react";
 import { replyToTicket, type ActionResult } from "@/lib/admin/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/cn";
 
 type T = {
@@ -36,7 +37,7 @@ export function TicketThread({ ticket: t, canReply }: { ticket: T; canReply: boo
         <div className="min-w-[220px] flex-1">
           <p className="text-[14px] font-medium text-ink">{t.subject}</p>
           <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
-            {t.reference} · {t.category} · {t.user.profile?.displayName ?? t.user.email} · {formatRelative(t.createdAt)}
+            {t.reference} · {t.category} · {t.user.profile?.displayName ?? t.user.email} · <RelativeTime at={t.createdAt} />
           </p>
         </div>
         <Badge tone={PRIORITY[t.priority as keyof typeof PRIORITY]}>{t.priority.toLowerCase()}</Badge>

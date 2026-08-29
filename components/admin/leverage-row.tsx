@@ -5,7 +5,7 @@ import { ArrowRight, TrendingUp, TrendingDown } from "lucide-react";
 import { decideLeverage, type ActionResult } from "@/lib/admin/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatRelative } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/cn";
 
 type R = {
@@ -30,7 +30,7 @@ export function LeverageRow({ request: r, canDecide }: { request: R; canDecide: 
       <div className="min-w-[170px] flex-1">
         <p className="text-[13px] text-ink">{r.user.profile?.displayName ?? r.user.email}</p>
         <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
-          {r.account.nickname} · #{r.account.number} · {formatRelative(r.submittedAt)}
+          {r.account.nickname} · #{r.account.number} · <RelativeTime at={r.submittedAt} />
         </p>
       </div>
 

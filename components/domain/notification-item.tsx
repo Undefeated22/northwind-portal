@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { markRead, markUnread } from "@/lib/notifications/actions";
 import type { Channel, NotificationView } from "@/lib/notifications/channels";
-import { formatRelative } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/cn";
 
 /** Channel identity is an icon AND a label — never colour alone. */
@@ -75,7 +75,7 @@ export function NotificationItem({
           {n.body}
         </span>
         <span className="block text-[11px] text-ink-4 mt-1">
-          {formatRelative(n.createdAt)}
+          <RelativeTime at={n.createdAt} />
         </span>
       </span>
     </>

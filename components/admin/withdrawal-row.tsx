@@ -5,7 +5,7 @@ import { Users2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { decideWithdrawal, type ActionResult } from "@/lib/admin/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatRelative } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/cn";
 
 type W = {
@@ -58,7 +58,7 @@ export function WithdrawalRow({ withdrawal: w, canApprove, canSecond }: { withdr
         <div className="min-w-[160px] flex-1">
           <p className="text-[13px] text-ink">{w.user.profile?.displayName ?? w.user.email}</p>
           <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
-            {w.account.nickname} · #{w.account.number} · {formatRelative(w.createdAt)}
+            {w.account.nickname} · #{w.account.number} · <RelativeTime at={w.createdAt} />
           </p>
         </div>
 

@@ -5,7 +5,8 @@ import { FileText, Check, X, MessageSquareWarning, ShieldAlert } from "lucide-re
 import { decideKycCase, type ActionResult } from "@/lib/admin/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatRelative } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/cn";
 
 type Step = { key: string; label: string; status: string; payload: unknown };
@@ -61,7 +62,7 @@ export function KycCaseRow({ kycCase: c, canDecide }: { kycCase: KycCase; canDec
           <p className="text-[14px] font-medium text-ink">{c.user.profile?.displayName ?? c.user.email}</p>
           <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
             {c.user.email} · cycle {c.cycle}
-            {c.submittedAt && <> · submitted {formatRelative(c.submittedAt)}</>}
+            {c.submittedAt && <> · submitted <RelativeTime at={c.submittedAt} /></>}
           </p>
         </div>
 
