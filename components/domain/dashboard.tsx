@@ -15,7 +15,7 @@ import { VerificationCard } from "./verification-status";
 import { EmptyState } from "@/components/ui/states";
 import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatAmount, formatRelative } from "@/lib/format";
+import { formatAmount, formatDate, formatRelative } from "@/lib/format";
 
 /**
  * Totals carry the currency getPortfolio derived, not a literal. When accounts
@@ -49,6 +49,15 @@ const ASSET_CLASS_LABEL: Record<string, string> = {
   SHARES: "Shares",
 };
 
+/**
+ * The instant this request rendered. Read through a function rather than inline,
+ * because a clock read in a component body is impure even on the server — the
+ * same convention as app/app/competitions/page.tsx.
+ */
+function renderInstant(): number {
+  return Date.now();
+}
+
 export async function Dashboard() {
   // Four reads, all memoised by the DAL, all scoped to the signed-in user.
   const [user, portfolio, kyc, activity, charts, competition] = await Promise.all([
@@ -65,9 +74,7 @@ export async function Dashboard() {
       select: { name: true, endsAt: true, status: true },
     }),
   ]);
-  // Computed on the server so the render is pure — a Date.now() here would
-  // differ between the server pass and hydration.
-  const nowMs = Date.now();
+  const nowMs = renderInstant();
 
   const { accounts, totals } = portfolio;
   const hasAccounts = accounts.length > 0;
@@ -228,7 +235,12 @@ export async function Dashboard() {
           </div>
 
           {competition && (() => {
-            const daysLeft = Math.max(0, Math.ceil((competition.endsAt.getTime() - nowMs) / 86_400_000));
+            // Math.ceil of any positive remainder is at least 1, so a clamped
+            // zero could only ever mean "already finished" — the "ends today"
+            // branch fired for a competition that had ended, permanently.
+            const msLeft = competition.endsAt.getTime() - nowMs;
+            const ended = msLeft <= 0;
+            const daysLeft = Math.ceil(msLeft / 86_400_000);
             return (
               <Link
                 href="/app/competitions"
@@ -240,11 +252,13 @@ export async function Dashboard() {
                 <span className="min-w-0">
                   <span className="flex items-center gap-2">
                     <span className="text-[13.5px] font-semibold text-ink">{competition.name}</span>
-                    <Badge tone="accent">{competition.status === "LIVE" ? "Live" : competition.status.toLowerCase()}</Badge>
+                    <Badge tone={ended ? "neutral" : "accent"}>{ended ? "Ended" : "Live"}</Badge>
                   </span>
                   <span className="block text-[12.5px] text-ink-3 mt-0.5">
                     Simulated prize pool ·{" "}
-                    {daysLeft === 0 ? "ends today" : `ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`}.
+                    {ended
+                      ? `ended ${formatDate(competition.endsAt)}`
+                      : `ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`}.
                     {" "}Ranked on risk-adjusted return.
                   </span>
                 </span>

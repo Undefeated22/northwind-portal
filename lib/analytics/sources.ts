@@ -69,8 +69,15 @@ const INTERNAL: SourceDef[] = [
     unit: "MONEY_MINOR",
     series: true,
     fetch: async (windowDays) => {
+      // Only payouts that actually completed. A rejected withdrawal writes a
+      // debit and, later, its reversal; counting both made the reversal's day
+      // report a NEGATIVE amount withdrawn, which is not a thing that can happen.
       const rows = await db.ledgerEntry.findMany({
-        where: { kind: "WITHDRAWAL", createdAt: { gte: new Date(Date.now() - windowDays * DAY) } },
+        where: {
+          kind: "WITHDRAWAL",
+          createdAt: { gte: new Date(Date.now() - windowDays * DAY) },
+          transaction: { status: "COMPLETED" },
+        },
         select: { createdAt: true, amountMinor: true },
       });
       return bucketByDay(rows.map((r) => ({ at: r.createdAt, value: -r.amountMinor })), windowDays);

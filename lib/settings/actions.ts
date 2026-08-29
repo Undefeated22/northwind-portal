@@ -57,7 +57,7 @@ export async function updateProfile(_prev: SettingsState, form: FormData): Promi
   const locked = user.kycStatus === "approved";
   const existing = await db.profile.findUnique({
     where: { userId: user.id },
-    select: { givenName: true, familyName: true, dateOfBirth: true },
+    select: { givenName: true, familyName: true, dateOfBirth: true, phone: true },
   });
 
   if (locked && existing) {
@@ -84,8 +84,13 @@ export async function updateProfile(_prev: SettingsState, form: FormData): Promi
     },
   });
 
-  // A phone change is an account-takeover signal, so it goes on the security log.
-  if (d.phone) {
+  // A phone change is an account-takeover signal, so it goes on the security
+  // log — but only when the number actually changed. Writing it on every save
+  // of a non-empty field filled the log with events that never happened, and
+  // said nothing at all when a number was removed.
+  const phoneBefore = existing?.phone ?? null;
+  const phoneAfter = d.phone || null;
+  if (phoneBefore !== phoneAfter) {
     await db.securityEvent.create({
       data: { userId: user.id, kind: "PHONE_CHANGED", ip: null },
     });

@@ -61,7 +61,7 @@ export default async function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="Residential address" description="Used for verification and statements.">
+      <Section title="Residential address" description="Held on your profile. Verification collects its own copy separately.">
         <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5">
           <AddressForm
             values={{

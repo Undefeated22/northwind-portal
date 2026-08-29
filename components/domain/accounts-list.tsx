@@ -28,10 +28,10 @@ export async function AccountsList() {
       {accounts.length ? (
         <>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-            <StatTile label="Total equity" value={m(totals.equityMinor)} unit="USD" delta={major(totals.floatingMinor)} deltaKind="money" caption="floating" emphasis />
-            <StatTile label="Free margin" value={m(totals.freeMarginMinor)} unit="USD" caption={`${m(totals.usedMarginMinor)} in use`} />
+            <StatTile label="Total equity" value={m(totals.equityMinor)} unit={totals.currency ?? ""} delta={major(totals.floatingMinor)} deltaKind="money" caption="floating" emphasis />
+            <StatTile label="Free margin" value={m(totals.freeMarginMinor)} unit={totals.currency ?? ""} caption={`${m(totals.usedMarginMinor)} in use`} />
             <StatTile label="Open positions" value={String(totals.openPositions)} caption={`across ${totals.accountCount} accounts`} />
-            <StatTile label="Lifetime P&L" value={m(totals.totalPnlMinor)} unit="USD" caption="realised + floating" />
+            <StatTile label="Lifetime P&L" value={m(totals.totalPnlMinor)} unit={totals.currency ?? ""} caption="realised + floating" />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

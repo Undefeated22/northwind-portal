@@ -162,7 +162,7 @@ export const ARTICLES: Article[] = [
         paragraphs: [
           "A raw-spread account narrows the spread toward zero and charges a separate commission instead. On this platform that is 3.50 USD per lot per side, so 7.00 USD for a round turn.",
           "Both costs scale with position size, which means there is no crossover point where one account overtakes the other — a claim made surprisingly often. Standard costs 12.00 per lot. Raw ECN costs 7.00 plus the raw spread, so it is cheaper while that spread stays under 0.5 pips, and cheaper by the same proportion at 0.1 lots as at 50.",
-          "The genuine difference between the two is the minimum deposit: 500 USD against 50. For a small account, that is what decides it.",
+          "The genuine difference between the two is the minimum deposit: Standard opens at 50 USD, Raw ECN at 500. For a small account, that is what decides it.",
         ],
       },
       {

@@ -48,7 +48,18 @@ export async function WebTraderTool() {
     getPortfolio(),
   ]);
 
+  // The watch list is derived from the book now, so it can legitimately be
+  // empty — an unseeded database, or every instrument deactivated.
   const primary = quotes[0];
+  if (!primary) {
+    return (
+      <ToolPanel title="Market watch">
+        <p className="p-4 text-[13px] text-ink-3">
+          No instruments are available to quote. The book is empty.
+        </p>
+      </ToolPanel>
+    );
+  }
   const candles = await mockMarketDataProvider.getCandles(
     primary.symbol,
     "H1",

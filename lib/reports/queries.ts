@@ -80,7 +80,13 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
   return {
     rows: rows.map((t) => {
       const rail = t.deposit ?? t.withdrawal ?? null;
-      const settled = t.legs.length > 0;
+      // "Settled" means money moved and stayed moved. A rejected withdrawal now
+      // carries four legs that net to zero — the debit and its reversal — so
+      // counting legs alone put it back on the exact "+0.00" display this code
+      // was written to remove. A pending one has no legs; both should show what
+      // was requested, with the status column telling them apart.
+      const legNet = t.legs.reduce((n, e) => n + e.amountMinor, 0n);
+      const settled = t.legs.length > 0 && !(legNet === 0n && (t.deposit || t.withdrawal));
       return {
         id: t.id,
         reference: t.reference,
@@ -93,7 +99,7 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
         // it settles, the rail's own figure is shown, negated, as the amount
         // that will leave.
         amountMinor: settled
-          ? t.legs.reduce((n, e) => n + e.amountMinor, 0n)
+          ? legNet
           : t.withdrawal ? -t.withdrawal.amountMinor : (t.deposit?.amountMinor ?? 0n),
         settled,
         accountNumber: t.legs[0]?.account.number ?? rail?.account.number ?? null,

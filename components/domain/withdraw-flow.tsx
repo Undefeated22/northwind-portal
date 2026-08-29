@@ -47,6 +47,8 @@ export function WithdrawFlow({ accounts }: { accounts: WithdrawAccount[] }) {
   const withdrawable = account?.freeMarginMinor ?? 0n;
   const anyFunds = accounts.reduce((n, a) => n + a.freeMarginMinor, 0n);
 
+  // Keyed on every account so a client with one empty account still reaches
+  // the picker; the figure shown is the selected account's.
   if (!accounts.length || anyFunds <= 0n) {
     return (
       <div className="bg-surface border border-line rounded-[10px] shadow-e1">
