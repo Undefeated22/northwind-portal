@@ -168,12 +168,18 @@ export interface ResearchProvider {
   getIdeas(principal: Principal, filter?: IdeaFilter): Promise<Page<TradeIdea>>;
   /** Market news, newest first. */
   getNews(principal: Principal, filter?: NewsFilter): Promise<Page<NewsItem>>;
-  /** Economic calendar events in the half-open range `[from, to)`, chronological. */
+  /**
+   * Economic calendar events in the half-open range `[from, to)`, chronological.
+   *
+   * `currencies` narrows to the releases that move the currencies a client
+   * actually holds. Omitted means every currency — a filter that defaults to
+   * empty would hide the calendar from anyone who did not ask.
+   */
   getCalendar(
     principal: Principal,
     from: Date,
     to: Date,
-    opts?: { limit?: number; cursor?: string },
+    opts?: { limit?: number; cursor?: string; currencies?: readonly string[] },
   ): Promise<Page<CalendarEvent>>;
   /** Instrument screener. Criteria are ANDed. */
   screen(principal: Principal, criteria: ScreenCriteria): Promise<ScreenResult>;
@@ -482,9 +488,17 @@ export const mockResearchProvider: ResearchProvider = {
     const f = from.getTime();
     const t = to.getTime();
     if (Number.isNaN(f) || Number.isNaN(t)) throw new TypeError("getCalendar: from/to must be valid Dates");
+    // Uppercased so a caller passing "usd" is not silently given nothing. An
+    // empty array is treated as "no filter" rather than "match nothing": the
+    // latter turns a client with no positions into a client with no calendar.
+    const wanted = opts?.currencies?.length
+      ? new Set(opts.currencies.map((c) => c.toUpperCase()))
+      : null;
+
     const rows = CALENDAR.filter((e) => {
       const at = Date.parse(e.at);
-      return at >= f && at < t;
+      if (at < f || at >= t) return false;
+      return wanted ? wanted.has(e.currency.toUpperCase()) : true;
     }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     // A year-wide range against a real vendor is thousands of rows; the previous
     // signature had no limit at all.

@@ -1,4 +1,6 @@
 import { ArrowUpRight, ArrowDownRight, Newspaper, CalendarClock, Minus } from "lucide-react";
+import { db } from "@/lib/db";
+import { getPortfolio, requireUser } from "@/lib/auth/dal";
 import { mockResearchProvider } from "@/lib/providers/research";
 import { ToolPanel } from "../provider-frame";
 import { Badge } from "@/components/ui/badge";
@@ -118,21 +120,62 @@ export async function NewsFeed({ limit = 6 }: { limit?: number }) {
   );
 }
 
-/** Economic calendar. Impact is a rating, not a colour swatch. */
+/**
+ * Economic calendar, narrowed to the currencies this client is actually exposed
+ * to — the quote currency of every instrument they hold open, plus the currency
+ * their accounts are denominated in.
+ *
+ * A trader long EURUSD does not need the Australian print. Where there is no
+ * exposure the filter is dropped rather than applied to an empty set, because a
+ * new client with no positions should see the calendar, not a blank table.
+ */
 export async function EconomicCalendar() {
+  const { accounts } = await getPortfolio();
+  const positions = await db.position.findMany({
+    where: { closedAt: null, account: { userId: (await requireUser()).id } },
+    select: { instrument: { select: { quoteCurrency: true, baseCurrency: true } } },
+  });
+
+  const exposure = new Set<string>();
+  for (const a of accounts) exposure.add(a.currency);
+  for (const p of positions) {
+    exposure.add(p.instrument.quoteCurrency);
+    exposure.add(p.instrument.baseCurrency);
+  }
+  // Metals and crypto are not currencies a central bank prints, so they cannot
+  // match a calendar row and would only narrow the list to nothing.
+  for (const notFiat of ["XAU", "XAG", "BTC", "ETH"]) exposure.delete(notFiat);
+
+  const currencies = [...exposure];
   const page = await mockResearchProvider.getCalendar(
     PRINCIPAL,
     new Date(Date.UTC(2026, 7, 24)),
     new Date(Date.UTC(2026, 8, 3)),
-    { limit: 12 },
+    { limit: 12, currencies },
   );
 
   if (!page.items.length) {
-    return <EmptyState icon={CalendarClock} title="Nothing scheduled" description="No events in this window." />;
+    return (
+      <EmptyState
+        icon={CalendarClock}
+        title="Nothing scheduled"
+        description={
+          currencies.length
+            ? `No ${currencies.sort().join(", ")} releases in this window.`
+            : "No events in this window."
+        }
+      />
+    );
   }
 
   return (
     <div className="overflow-x-auto">
+      {currencies.length > 0 && (
+        <p className="text-[12px] text-ink-3 mb-2">
+          Filtered to {currencies.sort().join(", ")} — the currencies your accounts and open positions
+          are exposed to.
+        </p>
+      )}
       <table className="w-full text-[12.5px]">
         <thead>
           <tr className="border-b border-line">
