@@ -5,6 +5,7 @@ import { getPortfolio, requireUser } from "@/lib/auth/dal";
 import { ToolPanel } from "../provider-frame";
 import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
 import { ChartStudies } from "./chart-studies";
+import { LiveQuotes, StreamStatus } from "./live-quotes";
 import { sma, ema, levelPosition } from "@/lib/trading/studies";
 import { CHART_BARS } from "@/lib/trading/chart-window";
 import { Badge } from "@/components/ui/badge";
@@ -150,29 +151,47 @@ export async function WebTraderTool() {
   return (
     <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)_260px]">
       {/* ── market watch ─────────────────────────────────────────────── */}
-      <ToolPanel title="Market watch">
-        <table className="w-full text-[12.5px]">
-          <thead>
-            <tr className="border-b border-line">
-              <th className="text-left label !text-[9.5px] px-3 py-1.5">Symbol</th>
-              <th className="text-right label !text-[9.5px] px-2 py-1.5">Bid</th>
-              <th className="text-right label !text-[9.5px] px-3 py-1.5">Spread</th>
-            </tr>
-          </thead>
-          <tbody>
-            {quotes.map((q) => (
-              <tr key={q.symbol} className="border-b border-line last:border-0 hover:bg-sunken/60">
-                <td className="px-3 py-1.5 font-medium text-ink">{q.symbol}</td>
-                <td className="px-2 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
-                  {price(q.bid.minor, q.bid.scale)}
-                </td>
-                <td className="px-3 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-3">
-                  {q.spreadPoints}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <ToolPanel title="Market watch" action={<Badge tone="demo">Simulated feed</Badge>}>
+        <LiveQuotes
+          initial={quotes.map((q) => ({
+            symbol: q.symbol,
+            bidMinor: q.bid.minor.toString(),
+            askMinor: q.ask.minor.toString(),
+            scale: q.bid.scale ?? 5,
+            spreadPoints: q.spreadPoints,
+            at: 0,
+          }))}
+        >
+          {(ticks, status) => (
+            <>
+              <div className="px-3 pt-2">
+                <StreamStatus status={status} at={ticks[0]?.at} />
+              </div>
+              <table className="w-full text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-line">
+                    <th className="text-left label !text-[9.5px] px-3 py-1.5">Symbol</th>
+                    <th className="text-right label !text-[9.5px] px-2 py-1.5">Bid</th>
+                    <th className="text-right label !text-[9.5px] px-3 py-1.5">Spread</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ticks.map((t) => (
+                    <tr key={t.symbol} className="border-b border-line last:border-0 hover:bg-sunken/60">
+                      <td className="px-3 py-1.5 font-medium text-ink">{t.symbol}</td>
+                      <td className="px-2 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
+                        {price(BigInt(t.bidMinor), t.scale)}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-3">
+                        {t.spreadPoints}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </LiveQuotes>
       </ToolPanel>
 
       {/* ── chart ────────────────────────────────────────────────────── */}

@@ -48,6 +48,7 @@ model User {
   @@index([createdAt])
   chartStudies         ChartStudy[] @relation("ChartStudyOwner")
   chartStudiesAuthored ChartStudy[] @relation("ChartStudyAuthor")
+  marketFeedSettings   MarketFeedSetting[]
 }
 
 model TradingAccount {

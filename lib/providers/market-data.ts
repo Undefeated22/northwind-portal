@@ -305,7 +305,8 @@ export type MockMarketDataOptions = {
 };
 
 /** A fixed instant, not `Date.now()`, so server and client renders agree. */
-const MOCK_EPOCH_MS = Date.UTC(2026, 7, 27, 9, 0, 0);
+/** Exported so the streaming feed can advance FROM a known-open instant. */
+export const MOCK_EPOCH_MS = Date.UTC(2026, 7, 27, 9, 0, 0);
 
 export function createMockMarketData(options: MockMarketDataOptions = {}): MarketDataProvider {
   const seed = options.seed ?? 20260827;

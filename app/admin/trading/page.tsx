@@ -7,6 +7,8 @@ import { Forbidden } from "@/components/admin/forbidden";
 import { StatTile } from "@/components/data/figures";
 import { getSurfaceCharts } from "@/lib/analytics/fetch";
 import { StudyRow, HouseStudyForm } from "@/components/admin/chart-study-controls";
+import { FeedControls } from "@/components/admin/feed-controls";
+import { getFeedSettings } from "@/lib/market/feed";
 import { ConfiguredChart } from "@/components/data/configured-chart";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
@@ -23,6 +25,7 @@ export default async function AdminTradingPage() {
   if (!gate.ok) return <Forbidden needed={gate.message} />;
 
   const canWriteContent = (await checkPermission("content.write")).ok;
+  const feed = await getFeedSettings();
   const [charts, studies, orders, positions, instruments, counts] = await Promise.all([
     getSurfaceCharts("ADMIN_TRADING"),
     // Every overlay on every client's chart, house defaults included.
@@ -99,6 +102,15 @@ export default async function AdminTradingPage() {
           {charts.map((c) => <ConfiguredChart key={c.key} chart={c} />)}
         </div>
       )}
+
+      <Section
+        title="Market feed"
+        description="How the price chart behaves for every client."
+      >
+        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4">
+          <FeedControls canWrite={canWriteContent} initial={feed} />
+        </div>
+      </Section>
 
       <Section
         title={`Chart overlays (${studies.length})`}

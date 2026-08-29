@@ -1,0 +1,30 @@
+/// How the live market chart behaves, set from the back office.
+///
+/// One row. Display settings — the timeframe, how many bars, how often it
+/// refreshes — apply to any feed, real or simulated.
+///
+/// `driftBps` and `volatilityBps` shape the SIMULATED feed ONLY. They exist so a
+/// demonstration can be steered, and they are labelled as simulated everywhere
+/// they surface. Bound to a licensed feed these must be removed, not merely
+/// ignored: prices an operator can move while clients trade against them are
+/// market manipulation, which is the difference between a demo dial and the
+/// fake-platform pattern.
+model MarketFeedSetting {
+  id             String   @id @default("singleton")
+  /// Bars the chart renders. Also the ceiling on an overlay's period.
+  bars           Int      @default(120)
+  /// Candle timeframe, e.g. "M15", "H1", "D1".
+  timeframe      String   @default("H1")
+  /// How often the browser asks for a new frame. Floored so a client cannot be
+  /// made to poll a server every 100ms.
+  refreshMs      Int      @default(2000)
+  /// Whether the chart streams at all. Off means a static snapshot.
+  streaming      Boolean  @default(true)
+  /// SIMULATED FEED ONLY. Signed drift per step, in basis points.
+  driftBps       Int      @default(0)
+  /// SIMULATED FEED ONLY. Movement per step, in basis points.
+  volatilityBps  Int      @default(12)
+  updatedAt      DateTime @updatedAt
+  updatedByUserId String?
+  updatedBy      User?    @relation(fields: [updatedByUserId], references: [id], onDelete: SetNull)
+}

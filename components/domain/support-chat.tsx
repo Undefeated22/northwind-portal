@@ -31,7 +31,8 @@ export function SupportChat() {
     start(async () => {
       setError(null);
       const r = await openChat();
-      r.ok ? setState(r.state) : setError(r.error);
+      if (r.ok) setState(r.state);
+      else setError(r.error);
     });
 
   const send = () =>
