@@ -46,6 +46,7 @@ model User {
 
   @@index([status])
   @@index([createdAt])
+  chartStudies         ChartStudy[]
 }
 
 model TradingAccount {

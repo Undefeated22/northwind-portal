@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 const TOOLS = [
-  { icon: LineChart, title: "Charting", body: "Candlesticks drawn in our own type and colour, with up and down separated by fill rather than hue alone. Drawing tools and saved indicators are not built." },
+  { icon: LineChart, title: "Charting", body: "Candlesticks in our own type and colour, up and down separated by fill rather than hue alone, with moving averages and price levels you place once and find again on every visit." },
   { icon: Newspaper, title: "Research", body: "Analyst ideas with entry, target and stop, each labelled with its source, its timestamp and its limitations." },
   { icon: CalendarClock, title: "Economic calendar", body: "Scheduled releases with forecast and previous, narrowed to the currencies your accounts and open positions are exposed to." },
   { icon: Users, title: "Copy trading", body: "A marketplace where every strategy shows its worst drawdown beside its return, ranked risk-adjusted by default." },

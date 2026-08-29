@@ -27,6 +27,7 @@ model Instrument {
 
   @@index([assetClass, isActive])
   @@index([isActive])
+  chartStudies    ChartStudy[]
 }
 
 /// A single top-of-book bid/ask tick as observed from the price feed.

@@ -1,0 +1,34 @@
+/// What a client drew on a chart, and which overlays they turned on.
+///
+/// Per user AND per instrument: a trendline on gold means nothing on EURUSD, so
+/// keying only by user would show every drawing on every chart.
+model ChartStudy {
+  id           String     @id @default(cuid())
+  userId       String
+  instrumentId String
+  kind         StudyKind
+  /// Indicator period, e.g. 20 for a 20-bar moving average. Null for drawings.
+  period       Int?
+  /// Price level for a horizontal line, in the instrument's own priceScale.
+  /// Null for indicators, which are computed rather than placed.
+  priceMinor   BigInt?
+  /// Which categorical slot draws it. Validated palette, not a free colour.
+  colorSlot    Int        @default(1)
+  /// Free-text note shown beside a level, e.g. "prior day high".
+  label        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, instrumentId])
+}
+
+enum StudyKind {
+  /// Simple moving average over `period` bars.
+  SMA
+  /// Exponential moving average over `period` bars.
+  EMA
+  /// A horizontal price level the client placed.
+  LEVEL
+}

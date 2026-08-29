@@ -1,9 +1,11 @@
 import { CandlestickChart } from "lucide-react";
 import { mockMarketDataProvider } from "@/lib/providers/market-data";
 import { db } from "@/lib/db";
-import { getPortfolio } from "@/lib/auth/dal";
+import { getPortfolio, requireUser } from "@/lib/auth/dal";
 import { ToolPanel } from "../provider-frame";
 import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
+import { ChartStudies } from "./chart-studies";
+import { sma, ema, levelPosition } from "@/lib/trading/studies";
 import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/lib/format";
 
@@ -43,6 +45,7 @@ export async function WebTraderTool() {
     },
   });
 
+  const user = await requireUser();
   const [quotes, portfolio] = await Promise.all([
     mockMarketDataProvider.getQuotes(watchOrder(tradable.map((i) => i.symbol))),
     getPortfolio(),
@@ -68,6 +71,37 @@ export async function WebTraderTool() {
     { limit: 120 },
   );
   const account = portfolio.accounts[0];
+
+  // Overlays this client saved for the charted instrument, and nobody else's.
+  const chartedInstrument = tradable.find((i) => i.symbol === primary.symbol);
+  const studyRows = chartedInstrument
+    ? await db.chartStudy.findMany({
+        where: { userId: user.id, instrument: { symbol: primary.symbol } },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, kind: true, period: true, priceMinor: true, colorSlot: true, label: true },
+      })
+    : [];
+
+  const priceText = (minor: bigint, scale: number) => {
+    const d = 10n ** BigInt(scale);
+    return `${minor / d}.${(minor % d).toString().padStart(scale, "0")}`;
+  };
+  const studies = studyRows.map((r) => ({
+    id: r.id,
+    kind: r.kind as "SMA" | "EMA" | "LEVEL",
+    period: r.period,
+    priceText: r.priceMinor !== null ? priceText(r.priceMinor, candles.digits) : null,
+    colorSlot: r.colorSlot,
+    label: r.label,
+  }));
+  // BigInt cannot cross into the SVG helper as-is; the overlay maths runs here.
+  const overlays = studyRows.map((r) => ({
+    id: r.id,
+    kind: r.kind as "SMA" | "EMA" | "LEVEL",
+    period: r.period,
+    priceMinor: r.priceMinor,
+    colorSlot: r.colorSlot,
+  }));
 
   // BigInt and the account rows are reshaped into strings here: this data
   // crosses into a client component, and the ticket re-does the margin
@@ -146,7 +180,14 @@ export async function WebTraderTool() {
         }
       >
         <div className="p-3">
-          <CandleChart bars={candles.bars} digits={candles.digits} />
+          <CandleChart bars={candles.bars} digits={candles.digits} overlays={overlays} />
+          <div className="mt-2">
+            <ChartStudies
+              symbol={primary.symbol}
+              priceScale={candles.digits}
+              studies={studies}
+            />
+          </div>
           <div className="flex items-center justify-between mt-2 text-[11px] text-ink-3">
             <span>{candles.bars.length} bars</span>
             {candles.truncated && <span className="text-warn">Range truncated — narrow the window</span>}
@@ -189,7 +230,19 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 /** Candlesticks drawn as SVG — up and down are distinguished by fill, not hue alone. */
-function CandleChart({ bars, digits }: { bars: { open: bigint; high: bigint; low: bigint; close: bigint; time: number }[]; digits: number }) {
+type Overlay = {
+  id: string;
+  kind: "SMA" | "EMA" | "LEVEL";
+  period: number | null;
+  priceMinor: bigint | null;
+  colorSlot: number;
+};
+
+function CandleChart({ bars, digits, overlays = [] }: {
+  bars: { open: bigint; high: bigint; low: bigint; close: bigint; time: number }[];
+  digits: number;
+  overlays?: Overlay[];
+}) {
   if (bars.length < 2) {
     return (
       <div className="h-[240px] grid place-items-center text-[12.5px] text-ink-3">
@@ -215,6 +268,42 @@ function CandleChart({ bars, digits }: { bars: { open: bigint; high: bigint; low
         <line key={f} x1={pad} x2={W - pad} y1={pad + f * (H - pad * 2)} y2={pad + f * (H - pad * 2)}
               stroke="var(--line)" strokeWidth="1" />
       ))}
+      {/* Overlays sit UNDER the candles: a moving average drawn on top hides the
+          bar it is meant to describe. */}
+      {overlays.map((o) => {
+        if (o.kind === "LEVEL") {
+          if (o.priceMinor === null) return null;
+          // Off-scale levels are omitted, not clamped — a line pinned to the top
+          // edge reads as a level at the high, which it is not.
+          const pos = levelPosition(o.priceMinor, BigInt(Math.round(lo * 10 ** digits)), BigInt(Math.round(hi * 10 ** digits)));
+          if (pos === null) return null;
+          const yy = pad + (1 - pos) * (H - pad * 2);
+          return (
+            <g key={o.id}>
+              <line
+                x1={pad} x2={W - pad} y1={yy} y2={yy}
+                stroke={`var(--cat-${o.colorSlot})`} strokeWidth="1.2" strokeDasharray="5 3"
+              />
+              <text x={W - pad - 2} y={yy - 3} textAnchor="end" fontSize="10" fill={`var(--cat-${o.colorSlot})`}>
+                {val(o.priceMinor).toFixed(digits)}
+              </text>
+            </g>
+          );
+        }
+        const period = o.period ?? 20;
+        const series = o.kind === "SMA" ? sma(bars.map((b) => b.close), period) : ema(bars.map((b) => b.close), period);
+        const points = series
+          .map((v, i) => (v === null ? null : `${x(i)},${y(val(v))}`))
+          .filter(Boolean)
+          .join(" ");
+        if (!points) return null;
+        return (
+          <polyline
+            key={o.id} points={points} fill="none"
+            stroke={`var(--cat-${o.colorSlot})`} strokeWidth="1.4" strokeLinejoin="round"
+          />
+        );
+      })}
       {bars.map((b, i) => {
         const up = val(b.close) >= val(b.open);
         const colour = up ? "var(--pos)" : "var(--neg)";
