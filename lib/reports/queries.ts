@@ -31,9 +31,17 @@ function enumWhere(q: TableQuery, map: Record<string, string>): Where {
   return where;
 }
 
+/**
+ * A sort key maps to a scalar column, or to a path through a relation.
+ *
+ * "symbol" used to map to the scalar `instrumentId`, so sorting by Symbol
+ * ordered rows by an opaque cuid — the arrow moved, the order changed, and the
+ * result was meaningless. A dotted path emits a nested orderBy instead.
+ */
 function orderBy(q: TableQuery, map: Record<string, string>, fallback: string) {
   const field = (q.sort && map[q.sort]) || fallback;
-  return { [field]: q.dir };
+  const [head, tail] = field.split(".");
+  return tail ? { [head]: { [tail]: q.dir } } : { [head]: q.dir };
 }
 
 // ── transactions ──────────────────────────────────────────────────────────
@@ -98,7 +106,7 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
 }
 
 // ── orders ────────────────────────────────────────────────────────────────
-const ORDER_SORT = { symbol: "instrumentId", side: "side", type: "type", status: "status", volume: "requestedVolumeMinor", placedAt: "placedAt", closedAt: "closedAt" };
+const ORDER_SORT = { symbol: "instrument.symbol", side: "side", type: "type", status: "status", volume: "requestedVolumeMinor", placedAt: "placedAt", closedAt: "closedAt" };
 const ORDER_FILTER = { side: "side", type: "type", status: "status" };
 
 export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
@@ -142,7 +150,7 @@ export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
 }
 
 // ── positions ─────────────────────────────────────────────────────────────
-const POS_SORT = { symbol: "instrumentId", volume: "netVolumeMinor", pnl: "unrealisedPnlMinor", margin: "marginMinor", openedAt: "openedAt" };
+const POS_SORT = { symbol: "instrument.symbol", volume: "netVolumeMinor", pnl: "unrealisedPnlMinor", margin: "marginMinor", openedAt: "openedAt" };
 
 export async function getPositions(q: TableQuery): Promise<TableResult<PositionRow>> {
   const { userId } = await requireSession();

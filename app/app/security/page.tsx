@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ShieldCheck, Monitor, KeyRound, History, Puzzle, TriangleAlert } from "lucide-react";
+import { ShieldCheck, Monitor, History, Puzzle, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireSession, requireUser } from "@/lib/auth/dal";
 import { listConsents } from "@/lib/integrations/consent";
@@ -7,7 +7,6 @@ import { RevokeConsentButton } from "@/components/domain/revoke-consent";
 import { RevokeSessionButton, RevokeOthersButton, RemoveDeviceButton } from "@/components/domain/security-controls";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -94,12 +93,15 @@ export default async function SecurityPage() {
             <p className="text-[13px] text-ink-2 mt-0.5">
               {active.length
                 ? `${active.length} confirmed method${active.length === 1 ? "" : "s"}. Withdrawals require a second factor.`
-                : "Without it, a stolen password is enough to reach your funds. Setting it up takes about a minute."}
+                : "Withdrawals already require a one-time code, but nothing else on the account is protected by a second factor. In a live deployment this is where you would enrol one."}
             </p>
           </div>
-          <Button variant={active.length ? "secondary" : "primary"} size="md">
-            <KeyRound aria-hidden /> {active.length ? "Manage" : "Set up"}
-          </Button>
+          {/* No enrolment flow exists, so no button pretends to open one. The
+              withdrawal step below is the second factor this prototype does
+              enforce, and it is honest about being a fixed demo code. */}
+          <span className="text-[12px] text-ink-3 text-right shrink-0 max-w-[190px] leading-snug">
+            Enrolment is not built in this prototype.
+          </span>
         </div>
       </Section>
 

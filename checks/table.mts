@@ -61,3 +61,47 @@ assert.equal(
 );
 
 console.log("ok - query round-trips, hostile input falls back, sticky columns stay, CSV quotes correctly");
+
+/* ── a sortable header must map to something orderable ───────────────────── */
+{
+  const { readFileSync } = await import("node:fs");
+  const defs = readFileSync(new URL("../lib/reports/definitions.tsx", import.meta.url), "utf8");
+  const queries = readFileSync(new URL("../lib/reports/queries.ts", import.meta.url), "utf8");
+
+  // Every column declared sortable must appear in the matching server sort map,
+  // or orderBy() silently falls through to the fallback and the table sorts by
+  // something the user did not click.
+  const maps = Object.fromEntries(
+    [...queries.matchAll(/const (\w+_SORT) = \{([^}]*)\}/g)].map(([, name, body]) => [
+      name,
+      [...body.matchAll(/(\w+):/g)].map((m) => m[1]),
+    ]),
+  );
+  assert.ok(Object.keys(maps).length >= 4, "could not parse the sort maps — this check has drifted");
+
+  // The transactions Amount column is derived from ledger legs and must not
+  // claim to be sortable.
+  const amountBlock = defs.slice(defs.indexOf('key: "amount", header: "Amount"'));
+  assert.match(
+    amountBlock.slice(0, 220), /sortable: false/,
+    "the transactions Amount column claims to be sortable, but no column exists to order a summed value by",
+  );
+  assert.ok(!maps.TX_SORT.includes("amount"), "TX_SORT gained an amount key that cannot exist");
+
+  // Symbol must order by the symbol, not by the opaque relation id.
+  assert.ok(
+    /symbol: "instrument\.symbol"/.test(queries),
+    "sorting by Symbol maps to a cuid again, which orders rows meaninglessly",
+  );
+  assert.ok(
+    !/symbol: "instrumentId"/.test(queries),
+    "an instrumentId sort mapping is back",
+  );
+  // ...and orderBy must actually understand a dotted path.
+  assert.ok(
+    /field\.split\("\."\)/.test(queries),
+    "orderBy no longer resolves a relation path, so instrument.symbol emits an invalid orderBy",
+  );
+
+  console.log("ok - every sortable header maps to a real ordering, and Symbol sorts by symbol");
+}

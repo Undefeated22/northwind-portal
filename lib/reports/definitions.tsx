@@ -54,8 +54,12 @@ export const transactionColumns: ColumnDef<TransactionRow>[] = [
     ] }, get: (r) => r.kind, sortable: true, filterable: true, mobileRole: "subtitle" },
   { key: "status", header: "Status", type: { kind: "enum", options: MOVEMENT_STATUS },
     get: (r) => r.status, sortable: true, filterable: true, mobileRole: "meta" },
+  // Not sortable: the amount is the sum of a transaction's ledger legs, so no
+  // column exists to order by. It was declared sortable and silently fell
+  // through to the createdAt fallback — the header offered a sort it could not
+  // perform and rows came back in date order.
   { key: "amount", header: "Amount", type: { kind: "signedMoney" },
-    get: (r) => usd(r.amountMinor), sortable: true, mobileRole: "value" },
+    get: (r) => usd(r.amountMinor), sortable: false, mobileRole: "value" },
   { key: "account", header: "Account", type: { kind: "id" }, get: (r) => r.accountNumber, mobileRole: "meta" },
   { key: "rail", header: "Network", type: { kind: "text" }, get: (r) => r.rail, mobileRole: "meta" },
   { key: "createdAt", header: "Submitted", type: { kind: "timestamp" },
