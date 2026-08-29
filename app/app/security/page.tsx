@@ -5,6 +5,7 @@ import { requireSession, requireUser } from "@/lib/auth/dal";
 import { listConsents } from "@/lib/integrations/consent";
 import { RevokeConsentButton } from "@/components/domain/revoke-consent";
 import { RevokeSessionButton, RevokeOthersButton, RemoveDeviceButton } from "@/components/domain/security-controls";
+import { TwoFactorSetup } from "@/components/domain/two-factor-setup";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
@@ -93,15 +94,12 @@ export default async function SecurityPage() {
             <p className="text-[13px] text-ink-2 mt-0.5">
               {active.length
                 ? `${active.length} confirmed method${active.length === 1 ? "" : "s"}. Withdrawals require a second factor.`
-                : "Withdrawals already require a one-time code, but nothing else on the account is protected by a second factor. In a live deployment this is where you would enrol one."}
+                : "Without it, a stolen password is enough to reach your funds. Setting it up takes about a minute."}
             </p>
           </div>
-          {/* No enrolment flow exists, so no button pretends to open one. The
-              withdrawal step below is the second factor this prototype does
-              enforce, and it is honest about being a fixed demo code. */}
-          <span className="text-[12px] text-ink-3 text-right shrink-0 max-w-[190px] leading-snug">
-            Enrolment is not built in this prototype.
-          </span>
+          <div className="shrink-0">
+            <TwoFactorSetup enrolled={active.length > 0} />
+          </div>
         </div>
       </Section>
 
