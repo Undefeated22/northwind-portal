@@ -103,5 +103,50 @@ console.log("ok - query round-trips, hostile input falls back, sticky columns st
     "orderBy no longer resolves a relation path, so instrument.symbol emits an invalid orderBy",
   );
 
-  console.log("ok - every sortable header maps to a real ordering, and Symbol sorts by symbol");
+  /* ── the cross-check the message above actually promises ───────────────── */
+
+  // Checking `amount` and `symbol` by hand left the general claim untested:
+  // deleting `volume: "requestedVolumeMinor"` from ORDER_SORT while the Orders
+  // Volume header stayed sortable escaped this check entirely. Every sortable
+  // column is now matched against its report's map.
+  const REPORTS: [string, string][] = [
+    ["transactionColumns", "TX_SORT"],
+    ["orderColumns", "ORDER_SORT"],
+    ["positionColumns", "POS_SORT"],
+    ["leverageColumns", "LEV_SORT"],
+  ];
+
+  /** Column keys declared sortable in one exported column array. */
+  function sortableKeys(columnsName: string): string[] {
+    const start = defs.indexOf(`export const ${columnsName}`);
+    assert.notEqual(start, -1, `${columnsName} is gone — this check has drifted from the definitions`);
+    // The array ends at the first line that closes it at column 0.
+    const end = defs.indexOf("\n];", start);
+    const body = defs.slice(start, end);
+    const keys: string[] = [];
+    for (const entry of body.split(/\n  \{/)) {
+      const key = entry.match(/key:\s*"([^"]+)"/)?.[1];
+      if (!key) continue;
+      // `sortable: true` opts in; anything else (absent, or false) does not.
+      if (/sortable:\s*true/.test(entry)) keys.push(key);
+    }
+    return keys;
+  }
+
+  let crossChecked = 0;
+  for (const [columnsName, mapName] of REPORTS) {
+    const mapped = maps[mapName];
+    assert.ok(mapped, `${mapName} is gone from queries.ts — this check has drifted`);
+    for (const key of sortableKeys(columnsName)) {
+      assert.ok(
+        mapped.includes(key),
+        `${columnsName} declares "${key}" sortable but ${mapName} has no mapping for it — ` +
+        "clicking that header silently sorts by the fallback column instead",
+      );
+      crossChecked += 1;
+    }
+  }
+  assert.ok(crossChecked >= 12, `only ${crossChecked} sortable columns cross-checked — the parse has drifted`);
+
+  console.log(`ok - all ${crossChecked} sortable headers map to a real ordering, and Symbol sorts by symbol`);
 }
