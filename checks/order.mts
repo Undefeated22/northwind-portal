@@ -187,3 +187,42 @@ console.log("ok - netting: averages weight by size, partial closes keep their ba
 
   console.log("ok - instruments are derived from the feed, so scale and contract size cannot drift");
 }
+
+/* ── a reversal is new exposure, not a reduction ─────────────────────────── */
+{
+  // Selling 3 lots against a 1-lot long leaves a 2-lot SHORT. The margin that
+  // position needs is real, and a gate keyed on the fill's side alone called
+  // this a reduction and skipped the test entirely.
+  const inst2 = { contractSize: 100_000n, priceScale: 5, volumeScale: 2 };
+  const long1 = { netVolumeMinor: 100n, averagePriceMinor: 108_000n };
+
+  const reduce = applyFill(long1, { side: "SELL", volumeMinor: 50n, priceMinor: 108_000n }, inst2, 200, 2);
+  const reverse = applyFill(long1, { side: "SELL", volumeMinor: 300n, priceMinor: 108_000n }, inst2, 200, 2);
+  const currentMargin = 54_000n; // the 1-lot long
+
+  // Genuine reduction: needs less margin than it already holds, so it frees some.
+  assert.ok(reduce.marginMinor - currentMargin < 0n, "halving a position did not free margin");
+
+  // Reversal: ends up SHORT two lots, needing MORE margin than the long it replaced.
+  assert.equal(reverse.position?.netVolumeMinor, -200n, "the reversal did not leave a two-lot short");
+  const additional = reverse.marginMinor - currentMargin;
+  assert.ok(
+    additional > 0n,
+    `a reversal must demand additional margin, got ${additional} — a side-based gate would skip the check here`,
+  );
+  assert.equal(additional, 54_000n, `expected 540.00 more margin for the reversal, got ${additional}`);
+
+  // The action must gate on the resulting position, not on the fill's direction.
+  const { readFileSync } = await import("node:fs");
+  const act = readFileSync(new URL("../lib/trading/actions.ts", import.meta.url), "utf8");
+  assert.ok(
+    /additionalMargin > freeMargin/.test(act),
+    "the order action no longer gates on the resulting position's margin requirement",
+  );
+  assert.ok(
+    !/increasesExposure/.test(act),
+    "the side-based exposure heuristic is back: a reversal will skip the free-margin check",
+  );
+
+  console.log("ok - a reversal faces the margin its new side needs, not the side it came from");
+}

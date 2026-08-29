@@ -96,6 +96,13 @@ export async function Dashboard() {
 
       {/* Money first — the question every user opens the portal to answer. */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {totals.demoCount > 0 && (
+          <p className="col-span-full flex items-center gap-2 text-[12px] text-ink-3 -mb-1">
+            <Badge tone="demo">Demo excluded</Badge>
+            These figures cover your live account{totals.accountCount === 1 ? "" : "s"} only.{" "}
+            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} simulated funds shown on its own card below.
+          </p>
+        )}
         <StatTile label="Total equity" value={money(totals.equityMinor, totals.currency)} unit={totals.currency ?? ""} delta={dayPnl} deltaKind="money" caption="floating" emphasis />
         <StatTile label="Balance" value={money(totals.balanceMinor, totals.currency)} unit={totals.currency ?? ""} caption="settled funds" />
         <StatTile label="Free margin" value={money(totals.freeMarginMinor, totals.currency)} unit={totals.currency ?? ""} caption={`${money(totals.usedMarginMinor, totals.currency)} in use`} />

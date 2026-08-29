@@ -139,17 +139,34 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
       const freeMargin = balance + floating - usedMargin;
 
       const existing = account.positions.find((x) => x.instrumentId === instrument.id) ?? null;
-      // Closing or reducing frees margin rather than consuming it, so only an
-      // order that increases exposure has to clear the free-margin test.
-      const increasesExposure =
-        !existing ||
-        existing.netVolumeMinor === 0n ||
-        (existing.netVolumeMinor > 0n) === (p.side === "BUY");
 
-      if (increasesExposure && required > freeMargin) {
-        const short = required - freeMargin;
+      // What this fill would leave behind, so the margin test can be made
+      // against the RESULTING position rather than guessed from the side.
+      //
+      // The previous rule asked only whether the fill opposed the open position
+      // and skipped the test when it did. Selling ten lots against a one-lot
+      // long is opposing, so it skipped — and then opened a nine-lot short that
+      // never faced a margin check at all. Direction does not decide whether
+      // exposure grows; size does.
+      const projected = p.type === "MARKET"
+        ? applyFill(
+            existing ? { netVolumeMinor: existing.netVolumeMinor, averagePriceMinor: existing.averagePriceMinor } : null,
+            { side: p.side, volumeMinor, priceMinor: quotePriceMinor },
+            instrument,
+            account.leverage,
+            account.scale,
+          )
+        : null;
+
+      // A pending order holds no margin until it fills, but one the account
+      // could not afford today is refused rather than left to fail later.
+      const currentMargin = existing?.marginMinor ?? 0n;
+      const additionalMargin = projected ? projected.marginMinor - currentMargin : required;
+
+      if (additionalMargin > freeMargin) {
+        const short = additionalMargin - freeMargin;
         throw new Error(
-          `REFUSE:Not enough free margin. ${lots(volumeMinor, instrument.volumeScale)} lots of ${instrument.symbol} needs ${money(required, account.scale)} ${account.currency}, and ${money(freeMargin, account.scale)} is free — ${money(short, account.scale)} short.`,
+          `REFUSE:Not enough free margin. ${lots(volumeMinor, instrument.volumeScale)} lots of ${instrument.symbol} needs ${money(additionalMargin, account.scale)} ${account.currency}, and ${money(freeMargin, account.scale)} is free — ${money(short, account.scale)} short.`,
         );
       }
 
@@ -181,13 +198,9 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
         };
       }
 
-      const outcome = applyFill(
-        existing ? { netVolumeMinor: existing.netVolumeMinor, averagePriceMinor: existing.averagePriceMinor } : null,
-        { side: p.side, volumeMinor, priceMinor: quotePriceMinor },
-        instrument,
-        account.leverage,
-        account.scale,
-      );
+      // Already computed above for the margin test; recomputing it risks the
+      // two disagreeing.
+      const outcome = projected!;
 
       await tx.trade.create({
         data: {

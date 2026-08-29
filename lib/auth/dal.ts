@@ -244,13 +244,28 @@ export const getPortfolio = cache(async () => {
     };
   });
 
-  const sum = (pick: (r: (typeof rows)[number]) => bigint) => rows.reduce((n, r) => n + pick(r), 0n);
+  /**
+   * Headline totals cover LIVE accounts only.
+   *
+   * Demo capital is a real ledger credit — openAccount writes 10,000.00 to a new
+   * demo account — so folding it in told a client that invented money was part
+   * of their balance, equity and free margin. The mutation layer already refuses
+   * to let it become a payout or reach a live account; the aggregate was
+   * announcing it as theirs anyway.
+   *
+   * The per-account `accounts` array stays unfiltered: those cards each carry a
+   * demo badge, so they can show everything without misleading anyone.
+   */
+  const liveRows = rows.filter((r) => r.kind !== "DEMO");
+  const sum = (pick: (r: (typeof rows)[number]) => bigint) => liveRows.reduce((n, r) => n + pick(r), 0n);
 
   // Used margin grouped by the instrument's asset class, largest first. This
   // was a hardcoded five-slice fixture shown under a heading that claimed it was
   // the signed-in client's own exposure.
   const byClass = new Map<string, bigint>();
   for (const a of accounts) {
+    // Demo margin must not enter a donut captioned as the client's exposure.
+    if (a.kind === "DEMO") continue;
     for (const p of a.positions) {
       byClass.set(p.instrument.assetClass, (byClass.get(p.instrument.assetClass) ?? 0n) + p.marginMinor);
     }
@@ -268,8 +283,10 @@ export const getPortfolio = cache(async () => {
       usedMarginMinor: sum((r) => r.usedMarginMinor),
       freeMarginMinor: sum((r) => r.freeMarginMinor),
       totalPnlMinor: sum((r) => r.totalPnlMinor),
-      openPositions: rows.reduce((n, r) => n + r.openPositions, 0),
+      openPositions: liveRows.reduce((n, r) => n + r.openPositions, 0),
       exposureByClass,
+      /** How many demo accounts these totals leave out, so the UI can say so. */
+      demoCount: rows.length - liveRows.length,
       /**
        * The currency these totals are actually in, or null when the accounts
        * disagree. Summing minor units across currencies applies an implied 1:1
@@ -277,10 +294,10 @@ export const getPortfolio = cache(async () => {
        * here invents one.
        */
       currency: (() => {
-        const set = new Set(rows.map((r) => r.currency));
+        const set = new Set(liveRows.map((r) => r.currency));
         return set.size === 1 ? [...set][0] : null;
       })(),
-      accountCount: rows.length,
+      accountCount: liveRows.length,
     },
   };
 });
