@@ -77,6 +77,10 @@ export function OrderTicket({
   const [accountId, setAccountId] = React.useState(accounts[0]?.id ?? "");
   const [symbol, setSymbol] = React.useState(instruments[0]?.symbol ?? "");
   const [type, setType] = React.useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
+  // Which side the estimate prices. A buy crosses to the ask, a sell to the bid,
+  // exactly as the server fills them — showing the ask for both understated a
+  // sell's contract value by the spread, and bidMinor was shipped and unread.
+  const [side, setSide] = React.useState<"BUY" | "SELL">("BUY");
   const [volume, setVolume] = React.useState("0.10");
   const [price, setPrice] = React.useState("");
   const [sl, setSl] = React.useState("");
@@ -93,13 +97,13 @@ export function OrderTicket({
   // Same formula as lib/trading/margin.ts, on the numbers the user can see.
   const estimate = React.useMemo(() => {
     if (!inst || !account || volumeMinor === null || volumeMinor <= 0n) return null;
-    const entry = type === "MARKET" ? BigInt(inst.askMinor) : priceMinor;
+    const entry = type === "MARKET" ? BigInt(side === "BUY" ? inst.askMinor : inst.bidMinor) : priceMinor;
     if (entry === null || entry <= 0n) return null;
     const numerator = volumeMinor * BigInt(inst.contractSize) * entry * pow10(account.scale);
     const denominator = pow10(inst.volumeScale) * pow10(inst.priceScale) * BigInt(account.leverage);
     const margin = (numerator + denominator - 1n) / denominator;
     return { margin, notional: numerator / (pow10(inst.volumeScale) * pow10(inst.priceScale)) };
-  }, [inst, account, volumeMinor, priceMinor, type]);
+  }, [inst, account, volumeMinor, priceMinor, type, side]);
 
   const free = account ? BigInt(account.freeMarginMinor) : 0n;
   const shortBy = estimate && estimate.margin > free ? estimate.margin - free : null;
@@ -174,10 +178,12 @@ export function OrderTicket({
           <input value={volume} onChange={(e) => setVolume(e.currentTarget.value)} inputMode="decimal" className={field} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label !text-[9.5px]">{type === "MARKET" ? "Market price" : "Price"}</span>
+          <span className="label !text-[9.5px]">
+            {type === "MARKET" ? (side === "BUY" ? "Ask" : "Bid") : "Price"}
+          </span>
           {type === "MARKET" ? (
             <output className={cn(field, "grid items-center text-ink-2")}>
-              {inst ? fmt(BigInt(inst.askMinor), inst.priceScale) : "—"}
+              {inst ? fmt(BigInt(side === "BUY" ? inst.askMinor : inst.bidMinor), inst.priceScale) : "—"}
             </output>
           ) : (
             <input value={price} onChange={(e) => setPrice(e.currentTarget.value)} inputMode="decimal" placeholder={inst ? fmt(BigInt(inst.askMinor), inst.priceScale) : ""} className={field} />
@@ -228,10 +234,18 @@ export function OrderTicket({
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" size="md" className="!bg-pos" disabled={blocked} onClick={() => place("BUY")}>
+        <Button
+          variant="primary" size="md" className="!bg-pos" disabled={blocked}
+          onFocus={() => setSide("BUY")} onMouseEnter={() => setSide("BUY")}
+          onClick={() => place("BUY")}
+        >
           <TrendingUp aria-hidden /> {pending ? "…" : "Buy"}
         </Button>
-        <Button variant="primary" size="md" className="!bg-neg" disabled={blocked} onClick={() => place("SELL")}>
+        <Button
+          variant="primary" size="md" className="!bg-neg" disabled={blocked}
+          onFocus={() => setSide("SELL")} onMouseEnter={() => setSide("SELL")}
+          onClick={() => place("SELL")}
+        >
           <TrendingDown aria-hidden /> {pending ? "…" : "Sell"}
         </Button>
       </div>

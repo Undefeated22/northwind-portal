@@ -35,7 +35,10 @@ export function ConnectAccountButton({
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <Button variant="secondary" size="sm" disabled={pending} onClick={connect}>
+      <Button
+        variant="secondary" size="sm" disabled={pending} onClick={connect}
+        aria-label={pending ? `Connecting account ${accountNumber}…` : `Connect account ${accountNumber}`}
+      >
         <Link2 aria-hidden /> {pending ? "Connecting…" : "Connect"}
       </Button>
       {result && (
@@ -58,7 +61,6 @@ export function ConnectAccountButton({
           ))}
         </span>
       )}
-      <span className="sr-only">Connect account {accountNumber}</span>
     </div>
   );
 }

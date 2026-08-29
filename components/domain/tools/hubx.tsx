@@ -117,7 +117,8 @@ export async function HubxTool() {
           })}
           <p className="text-[11.5px] text-ink-3 leading-snug pt-1">
             A brokered session is short-lived and scoped to the tools this account is entitled to. Its token
-            is held server-side and never sent to the browser. Revoking consent ends it immediately.
+            is held server-side and never sent to the browser. It expires on its own; withdrawing
+            consent stops a new one being brokered.
           </p>
         </div>
       </ToolPanel>

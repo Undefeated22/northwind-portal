@@ -109,7 +109,7 @@ export async function submitKycCase(): Promise<SaveResult> {
   const kycCase = await db.kycCase.findFirst({
     where: { userId: user.id },
     orderBy: { cycle: "desc" },
-    select: { id: true, status: true, steps: { select: { key: true, status: true } } },
+    select: { id: true, status: true, steps: { select: { key: true, status: true, payload: true } } },
   });
 
   if (!kycCase) return { ok: false, error: "No verification case is open." };
@@ -129,7 +129,18 @@ export async function submitKycCase(): Promise<SaveResult> {
   await db.$transaction(async (tx) => {
     await tx.kycCase.update({
       where: { id: kycCase.id },
-      data: { status: "IN_REVIEW", submittedAt: new Date() },
+      data: {
+            status: "IN_REVIEW",
+            submittedAt: new Date(),
+            // The applicant answers this in the financial step, where it lands
+            // in KycStep.payload as a string. KycCase.isPep — the field the
+            // reviewer's PEP badge actually reads — was never written, so a
+            // self-declared PEP arrived on the queue with no flag at all: the
+            // row asserted a screening outcome nobody had computed.
+            isPep:
+              (kycCase.steps.find((x) => x.key === "financial")?.payload as { isPep?: string } | null)
+                ?.isPep === "yes",
+          },
     });
     await tx.notification.create({
       data: {

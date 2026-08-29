@@ -69,14 +69,19 @@ const INTERNAL: SourceDef[] = [
     unit: "MONEY_MINOR",
     series: true,
     fetch: async (windowDays) => {
-      // Only payouts that actually completed. A rejected withdrawal writes a
-      // debit and, later, its reversal; counting both made the reversal's day
-      // report a NEGATIVE amount withdrawn, which is not a thing that can happen.
+      // Everything except rejected payouts.
+      //
+      // A rejected withdrawal writes a debit and, later, its reversal; counting
+      // both made the reversal's day report a NEGATIVE amount withdrawn.
+      // Filtering to COMPLETED fixed that by making the metric permanently
+      // zero — a withdrawal transaction goes PENDING -> REJECTED or BROADCAST
+      // and never reaches COMPLETED at all. Excluding REJECTED drops both legs
+      // of a payout that did not happen and keeps the ones that did.
       const rows = await db.ledgerEntry.findMany({
         where: {
           kind: "WITHDRAWAL",
           createdAt: { gte: new Date(Date.now() - windowDays * DAY) },
-          transaction: { status: "COMPLETED" },
+          transaction: { status: { not: "REJECTED" } },
         },
         select: { createdAt: true, amountMinor: true },
       });
@@ -104,9 +109,18 @@ const INTERNAL: SourceDef[] = [
     unit: "MONEY_MINOR",
     series: false,
     fetch: async () => {
+      // Live accounts only. Demo capital is a real ledger credit, so an
+      // unfiltered sum reported invented money as client equity — the same leak
+      // the client dashboard had.
       const [balance, floating] = await Promise.all([
-        db.ledgerEntry.aggregate({ _sum: { amountMinor: true } }),
-        db.position.aggregate({ where: { closedAt: null }, _sum: { unrealisedPnlMinor: true } }),
+        db.ledgerEntry.aggregate({
+          where: { account: { kind: { not: "DEMO" } } },
+          _sum: { amountMinor: true },
+        }),
+        db.position.aggregate({
+          where: { closedAt: null, account: { kind: { not: "DEMO" } } },
+          _sum: { unrealisedPnlMinor: true },
+        }),
       ]);
       return [{
         at: new Date(),

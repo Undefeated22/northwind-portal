@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/dal";
 import { mockMarketDataProvider } from "@/lib/providers/market-data";
 import { marginRequiredMinor, validateVolume, validateProtection, lots } from "./margin";
-import { applyFill } from "./position";
+import { applyFill, realisedPnlMinor } from "./position";
 
 export type OrderResult =
   | { ok: true; message: string; orderId: string }
@@ -227,8 +227,19 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
             netVolumeMinor: outcome.position!.netVolumeMinor,
             averagePriceMinor: outcome.position!.averagePriceMinor,
             marginMinor: outcome.marginMinor,
-            // Freshly marked at the price it just traded at.
-            unrealisedPnlMinor: 0n,
+            // Marked at the price this fill traded at. Zeroing it was only
+            // right when the average moved TO the fill price — opening or
+            // reversing. After a partial close the remainder keeps its original
+            // entry, so it carries real unrealised P&L, and writing zero
+            // invented or destroyed exactly that much free margin.
+            unrealisedPnlMinor: realisedPnlMinor(
+              outcome.position!.averagePriceMinor,
+              quotePriceMinor,
+              outcome.position!.netVolumeMinor < 0n ? -outcome.position!.netVolumeMinor : outcome.position!.netVolumeMinor,
+              outcome.position!.netVolumeMinor > 0n,
+              instrument,
+              account.scale,
+            ),
           },
         });
       } else {

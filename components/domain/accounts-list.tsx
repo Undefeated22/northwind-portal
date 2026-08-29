@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui/page";
 import { EmptyState } from "@/components/ui/states";
 import { LinkButton } from "@/components/ui/button";
 import { StatTile } from "@/components/data/figures";
+import { Badge } from "@/components/ui/badge";
 import { AccountCard } from "./account-card";
 import { formatAmount } from "@/lib/format";
 
@@ -30,6 +31,13 @@ export async function AccountsList() {
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
             <StatTile label="Total equity" value={m(totals.equityMinor)} unit={totals.currency ?? ""} delta={major(totals.floatingMinor)} deltaKind="money" caption="floating" emphasis />
             <StatTile label="Free margin" value={m(totals.freeMarginMinor)} unit={totals.currency ?? ""} caption={`${m(totals.usedMarginMinor)} in use`} />
+        {totals.demoCount > 0 && (
+          <p className="col-span-full flex items-center gap-2 text-[12px] text-ink-3 -mb-1">
+            <Badge tone="demo">Demo excluded</Badge>
+            These figures cover your live account{totals.accountCount === 1 ? "" : "s"} only.{" "}
+            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} simulated funds, shown on its own card below.
+          </p>
+        )}
             <StatTile label="Open positions" value={String(totals.openPositions)} caption={`across ${totals.accountCount} accounts`} />
             <StatTile label="Lifetime P&L" value={m(totals.totalPnlMinor)} unit={totals.currency ?? ""} caption="realised + floating" />
           </div>
