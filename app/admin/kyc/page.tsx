@@ -26,7 +26,10 @@ export default async function AdminKycPage() {
       user: {
         select: {
           id: true, email: true, createdAt: true,
-          profile: { select: { displayName: true, dateOfBirth: true, nationality: true, phone: true } },
+          // Only what the row renders. dateOfBirth, nationality and phone were
+          // selected here and never displayed, so every listed client's personal
+          // details were serialised into the page for anyone with the payload.
+          profile: { select: { displayName: true } },
         },
       },
       steps: { orderBy: { ordinal: "asc" }, select: { key: true, label: true, status: true, payload: true } },

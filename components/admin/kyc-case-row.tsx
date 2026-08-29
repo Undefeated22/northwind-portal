@@ -23,7 +23,7 @@ type KycCase = {
     id: string;
     email: string;
     createdAt: Date;
-    profile: { displayName: string | null; dateOfBirth: Date | null; nationality: string | null; phone: string | null } | null;
+    profile: { displayName: string | null } | null;
   };
   steps: Step[];
   documents: { id: string; kind: string; status: string; mimeType: string; sizeBytes: number }[];

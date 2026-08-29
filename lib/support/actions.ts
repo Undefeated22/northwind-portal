@@ -37,7 +37,12 @@ export async function createTicket(raw: unknown): Promise<SupportResult> {
 /** Reply to your own ticket. Scoped by userId so a guessed id reaches nothing. */
 export async function replyToOwnTicket(ticketId: string, body: string): Promise<SupportResult> {
   const { userId } = await requireSession();
-  if (body.trim().length < 2) return { ok: false, error: "Write a reply first." };
+  // Bounded and trimmed before it reaches the database. This was the one action
+  // taking a raw client string with a floor but no ceiling.
+  const parsed = z.string().trim().min(2, "Write a reply first.").max(4000, "Replies are limited to 4,000 characters.")
+    .safeParse(body);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Write a reply first." };
+  const text = parsed.data;
 
   const owned = await db.supportTicket.findFirst({
     where: { id: ticketId, userId, closedAt: null },
@@ -47,7 +52,7 @@ export async function replyToOwnTicket(ticketId: string, body: string): Promise<
 
   await db.$transaction(async (tx) => {
     await tx.supportMessage.create({
-      data: { ticketId: owned.id, body: body.trim(), isStaff: false, authorUserId: userId },
+      data: { ticketId: owned.id, body: text, isStaff: false, authorUserId: userId },
     });
     // A client reply reopens the clock on a ticket that was waiting on them.
     await tx.supportTicket.update({
