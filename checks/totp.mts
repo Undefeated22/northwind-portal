@@ -50,9 +50,30 @@ for (const [t, expected] of TOTP8) {
   );
 }
 
-// The 20-billion vector is past 2^32 seconds: it proves the 64-bit counter is
-// written as two halves rather than truncated to 32 bits.
-assert.equal(totp(secret32, { nowSeconds: 20_000_000_000, digits: 8 }), "65353130");
+// The high 32 bits of the counter.
+//
+// This file previously claimed the T=20,000,000,000 vector proved the counter is
+// written as two halves. It does not: 20e9/30 is 666,666,666, comfortably under
+// 2^32, so truncating the high word passes that vector unharmed — mutation
+// testing demonstrated exactly that. The counter only exceeds 2^32 past
+// T = 2^32 * 30 = 128,849,018,880 seconds.
+const HIGH_T = 130_000_000_000;
+const highCounter = Math.floor(HIGH_T / 30);
+assert.ok(highCounter > 2 ** 32, "this case no longer exercises the counter's high word");
+// Computed from the counter directly, so the expectation is HOTP's own contract
+// rather than a number copied from this implementation.
+assert.equal(
+  totp(secret32, { nowSeconds: HIGH_T, digits: 8 }),
+  hotp(rfcSecret, highCounter, 8),
+  "a counter past 2^32 disagrees with HOTP — the high 32 bits are being dropped",
+);
+// And it must differ from the same counter with its high word cleared, which is
+// what a 32-bit write produces.
+assert.notEqual(
+  hotp(rfcSecret, highCounter, 8),
+  hotp(rfcSecret, highCounter >>> 0, 8),
+  "clearing the counter's high word changed nothing — this case cannot detect the truncation",
+);
 
 /* ── the step boundary ───────────────────────────────────────────────────── */
 
@@ -78,6 +99,13 @@ assert.equal(verifyTotp(secret32, current, { nowSeconds: T }), true, "the curren
 assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T - 30 }), { nowSeconds: T }), true,
   "a code from the previous step was rejected — no allowance for clock drift");
 assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T + 30 }), { nowSeconds: T }), true);
+// The EDGE of the window, not just far outside it. Probing only +/-1 and +/-3
+// leaves a window widened to 2 steps passing, which is a code accepted a full
+// minute after it expired.
+assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T - 60 }), { nowSeconds: T }), false,
+  "a code two steps old was accepted — the drift window is wider than one step");
+assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T + 60 }), { nowSeconds: T }), false,
+  "a code two steps early was accepted — the drift window is wider than one step");
 assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T - 90 }), { nowSeconds: T }), false,
   "a code three steps old was accepted — the drift window does not close");
 assert.equal(verifyTotp(secret32, totp(secret32, { nowSeconds: T + 90 }), { nowSeconds: T }), false);
@@ -110,4 +138,21 @@ assert.match(uri, /digits=6/);
 // The account must be inside the label, and the label percent-encoded.
 assert.match(uri, /Northwind%3Atrader%40northwind\.test/);
 
-console.log("ok - TOTP matches the RFC 4226 and RFC 6238 vectors, drifts one step, and fails closed");
+/* ── the comparison stays constant-time ─────────────────────────────────── */
+
+// A length-independent early return leaks how much of a guess was right. The
+// property is structural, so it is pinned on the source: an early `break` inside
+// the candidate loop is the regression.
+const { readFileSync } = await import("node:fs");
+const src = readFileSync(new URL("../lib/auth/totp.ts", import.meta.url), "utf8");
+const verifyBody = src.slice(src.indexOf("export function verifyTotp"));
+assert.ok(
+  /timingSafeEqual\(/.test(verifyBody),
+  "verifyTotp no longer compares with timingSafeEqual — a plain === leaks timing",
+);
+assert.ok(
+  !/\bbreak\b/.test(verifyBody.slice(0, verifyBody.indexOf("return ok;"))),
+  "verifyTotp exits its candidate loop early, so the time taken reveals which step matched",
+);
+
+console.log("ok - TOTP matches the RFC vectors, exercises the counter past 2^32, closes at one step, compares in constant time");

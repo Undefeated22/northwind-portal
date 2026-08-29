@@ -6,6 +6,7 @@ import { ToolPanel } from "../provider-frame";
 import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
 import { ChartStudies } from "./chart-studies";
 import { sma, ema, levelPosition } from "@/lib/trading/studies";
+import { CHART_BARS } from "@/lib/trading/chart-window";
 import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/lib/format";
 
@@ -68,7 +69,7 @@ export async function WebTraderTool() {
     "H1",
     new Date(Date.UTC(2026, 7, 20)),
     new Date(Date.UTC(2026, 7, 27)),
-    { limit: 120 },
+    { limit: CHART_BARS },
   );
   const account = portfolio.accounts[0];
 
@@ -81,8 +82,11 @@ export async function WebTraderTool() {
           instrument: { symbol: primary.symbol },
           OR: [{ userId: user.id }, { userId: null }],
         },
-        // House defaults first, so the client's own drawings sit on top of them.
-        orderBy: [{ userId: "asc" }, { createdAt: "asc" }],
+        // House defaults first, so the client's own drawings paint on top of
+        // them. The nulls option is required: a plain ASC puts NULL LAST in
+        // Postgres, which is exactly the rows that ARE the house defaults, so
+        // the ordering came out inverted and the comment was wrong.
+        orderBy: [{ userId: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
         select: { id: true, kind: true, period: true, priceMinor: true, colorSlot: true, label: true, userId: true },
       })
     : [];

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireFundingEligible, getKycCase, getPortfolio, GateError, requireUser } from "@/lib/auth/dal";
 import { KycGate } from "@/components/domain/kyc-gate";
 import { WithdrawFlow } from "@/components/domain/withdraw-flow";
+import { hasConfirmedFactor } from "@/lib/auth/step-up";
 
 export const metadata: Metadata = { title: "Withdraw" };
 
@@ -17,9 +18,14 @@ export default async function WithdrawPage() {
     );
   }
 
-  const { accounts } = await getPortfolio();
+  const user = await requireUser();
+  const [{ accounts }, twoFactorEnrolled] = await Promise.all([
+    getPortfolio(),
+    hasConfirmedFactor(user.id),
+  ]);
   return (
     <WithdrawFlow
+      twoFactorEnrolled={twoFactorEnrolled}
       accounts={accounts
         .filter((a) => a.kind !== "DEMO")
         .map((a) => ({

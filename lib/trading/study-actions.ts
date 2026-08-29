@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/dal";
 import { parseLevel } from "./studies";
+import { CHART_BARS } from "./chart-window";
 
 export type StudyResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -13,7 +14,7 @@ const addSchema = z.object({
   kind: z.enum(["SMA", "EMA", "LEVEL"]),
   // Bounded: a 10,000-bar average is not an indicator, it is a denial of service
   // on the render.
-  period: z.coerce.number().int().min(2).max(200).optional(),
+  period: z.coerce.number().int().min(2).max(CHART_BARS).optional(),
   price: z.string().trim().max(24).optional(),
   colorSlot: z.coerce.number().int().min(1).max(5).default(1),
   label: z.string().trim().max(40).optional(),

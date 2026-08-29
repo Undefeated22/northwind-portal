@@ -27,7 +27,7 @@ export type WithdrawAccount = {
 
 const STEPS = ["Asset", "Network", "Destination", "Amount", "Confirm"];
 
-export function WithdrawFlow({ accounts }: { accounts: WithdrawAccount[] }) {
+export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: WithdrawAccount[]; twoFactorEnrolled: boolean }) {
   const router = useRouter();
   const [asset, setAsset] = React.useState<Asset | null>(null);
   const [network, setNetwork] = React.useState<Network | null>(null);
@@ -258,8 +258,19 @@ export function WithdrawFlow({ accounts }: { accounts: WithdrawAccount[] }) {
                     className="w-full h-11 px-3 rounded-[6px] border border-line-2 bg-surface text-[16px] text-ink outline-none font-[family-name:var(--font-mono)] tracking-[0.3em] placeholder:text-ink-4 placeholder:tracking-normal focus:border-accent"
                   />
                   <p className="text-[12px] text-ink-3">
-                    A live account would send this to your enrolled second factor. In this prototype the code is
-                    <span className="font-[family-name:var(--font-mono)] text-ink-2"> 000000</span>.
+                    {twoFactorEnrolled ? (
+                      <>Enter the current code from your authenticator app.</>
+                    ) : (
+                      <>
+                        A live account would send this to your enrolled second factor. With none set up, this
+                        prototype accepts
+                        <span className="font-[family-name:var(--font-mono)] text-ink-2"> 000000</span>.{" "}
+                        <a href="/app/security" className="text-accent hover:underline underline-offset-4">
+                          Set one up
+                        </a>{" "}
+                        and this step checks it instead.
+                      </>
+                    )}
                   </p>
                 </div>
 

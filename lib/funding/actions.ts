@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireFundingEligible, GateError } from "@/lib/auth/dal";
+import { verifyStepUp } from "@/lib/auth/step-up";
 import { assetById } from "@/lib/demo/funding";
 import { quoteWithdrawal, validateAddress, formatAccount } from "./withdrawal";
 
@@ -54,12 +55,11 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
   const addressError = validateAddress(data.destinationAddress, data.network);
   if (addressError) return { ok: false, error: addressError };
 
-  // Demo security step. A real implementation verifies a TOTP or a one-time code
-  // against the user's enrolled factor; accepting any non-empty value here would
-  // make the step decorative, so it is checked against a known demo value.
-  if (data.securityCode.trim() !== "000000") {
-    return { ok: false, error: "That code is not correct. In this prototype the code is 000000." };
-  }
+  // The enrolled factor, when there is one. Enrolment that changes no behaviour
+  // is an inert control, and the security page was claiming this step checked it
+  // while it compared against a fixed literal.
+  const stepUp = await verifyStepUp(user.id, data.securityCode);
+  if (!stepUp.ok) return { ok: false, error: stepUp.error };
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;

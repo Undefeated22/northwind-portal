@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission, auditIn, requestIp, AdminError } from "@/lib/admin/dal";
 import { parseLevel } from "@/lib/trading/studies";
+import { CHART_BARS } from "@/lib/trading/chart-window";
 
 export type StudyAdminResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -14,7 +15,7 @@ const fail = (e: unknown): StudyAdminResult =>
 const houseSchema = z.object({
   symbol: z.string().min(1).max(20),
   kind: z.enum(["SMA", "EMA", "LEVEL"]),
-  period: z.coerce.number().int().min(2).max(200).optional(),
+  period: z.coerce.number().int().min(2).max(CHART_BARS).optional(),
   price: z.string().trim().max(24).optional(),
   colorSlot: z.coerce.number().int().min(1).max(5).default(1),
   label: z.string().trim().max(40).optional(),

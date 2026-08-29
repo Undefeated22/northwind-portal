@@ -58,7 +58,8 @@ export async function startTotpEnrolment(): Promise<EnrolStart> {
   return { ok: true, secret, uri: otpauthUri(secret, user.email, BRAND.name) };
 }
 
-const codeSchema = z.object({ code: z.string().trim().min(6).max(10) });
+// Wide enough for a 6-digit TOTP or an XXXX-XXXX recovery code.
+const codeSchema = z.object({ code: z.string().trim().min(6).max(12) });
 
 /**
  * Confirm enrolment by proving a code.
@@ -137,11 +138,30 @@ export async function removeTotp(raw: unknown): Promise<TwoFactorResult> {
   const secret = await demoSecretStore.get(method.secretRef);
   // A code is required even when the secret cannot be read: failing open here
   // would make an unreadable secret the way to remove the factor.
-  if (!secret || !verifyTotp(secret, parsed.data.code)) {
-    return { ok: false, error: "That code is not right." };
+  const byTotp = secret !== null && verifyTotp(secret, parsed.data.code);
+
+  // A recovery code is the documented way back in when the phone is gone, and
+  // this is where it is spent. Issuing ten codes that nothing could ever redeem
+  // made the promise on the enrolment screen false.
+  let recoveryId: string | null = null;
+  if (!byTotp) {
+    const candidate = await db.recoveryCode.findFirst({
+      where: { userId: user.id, codeHash: hashRecoveryCode(parsed.data.code), usedAt: null },
+      select: { id: true },
+    });
+    recoveryId = candidate?.id ?? null;
+  }
+
+  if (!byTotp && !recoveryId) {
+    return { ok: false, error: "That is not a current code or an unused recovery code." };
   }
 
   await db.$transaction(async (tx) => {
+    // Marked used BEFORE the rest is cleared, so a spent code is recorded as
+    // spent rather than deleted alongside the unused ones.
+    if (recoveryId) {
+      await tx.recoveryCode.update({ where: { id: recoveryId }, data: { usedAt: new Date() } });
+    }
     await tx.recoveryCode.deleteMany({ where: { userId: user.id, usedAt: null } });
     await tx.twoFactorMethod.delete({ where: { id: method.id } });
     await tx.securityEvent.create({

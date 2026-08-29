@@ -93,7 +93,7 @@ export default async function SecurityPage() {
             </p>
             <p className="text-[13px] text-ink-2 mt-0.5">
               {active.length
-                ? `${active.length} confirmed method${active.length === 1 ? "" : "s"}. Withdrawals require a second factor.`
+                ? `${active.length} confirmed method${active.length === 1 ? "" : "s"}. The withdrawal security step now checks your authenticator, and the demo code no longer works on this account.`
                 : "Without it, a stolen password is enough to reach your funds. Setting it up takes about a minute."}
             </p>
           </div>

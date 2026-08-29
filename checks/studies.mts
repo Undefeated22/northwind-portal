@@ -83,4 +83,29 @@ assert.equal(levelPosition(50n, 100n, 200n), null);
 // A degenerate range cannot be divided by.
 assert.equal(levelPosition(100n, 100n, 100n), null, "a flat range did not guard its division");
 
-console.log("ok - SMA slides, EMA reacts faster and never drifts, levels refuse extra precision and hide off-scale");
+/* ── past 2^53, where a float loses the tail ─────────────────────────────── */
+
+// The flat-series case above uses six-digit values, so a Number() slipped into
+// the divide survives it. ETH quotes at 18 decimals, and these are chosen so a
+// double cannot represent them exactly.
+const wei = 1_000_000_000_000_000_003n;
+const bigFlat = [wei, wei, wei, wei, wei, wei];
+// Round-trip, not a comparison against a literal: the literal is parsed as a
+// float too, so both sides round the same way and the guard always passed.
+assert.notEqual(
+  BigInt(Number(wei)), wei,
+  "this fixture survives a float round-trip, so it cannot detect a float in the path",
+);
+assert.deepEqual(
+  sma(bigFlat, 3).slice(2), [wei, wei, wei, wei],
+  "the SMA lost digits at 18-decimal scale — an integer path has become a float",
+);
+assert.deepEqual(
+  ema(bigFlat, 3).slice(2), [wei, wei, wei, wei],
+  "the EMA lost digits at 18-decimal scale — an integer path has become a float",
+);
+// A rising series at that scale must still average exactly.
+const a = 1_000_000_000_000_000_001n, b = 1_000_000_000_000_000_003n, c = 1_000_000_000_000_000_005n;
+assert.equal(sma([a, b, c], 3)[2], b, "the SMA of three 18-decimal values is not their exact mean");
+
+console.log("ok - SMA slides, EMA reacts faster, neither drifts even past 2^53, levels refuse extra precision and hide off-scale");
