@@ -162,3 +162,28 @@ const dustLoss = applyFill({ netVolumeMinor: 1n, averagePriceMinor: 108_001n }, 
 assert.equal(dustLoss.realisedPnlMinor, -1n, "a sub-cent loss did not round toward zero symmetrically");
 
 console.log("ok - netting: averages weight by size, partial closes keep their basis, reversals realise only what closed");
+
+/* ── the book and the feed must not drift ────────────────────────────────── */
+{
+  const { readFileSync } = await import("node:fs");
+  const seed = readFileSync(new URL("../prisma/seed.ts", import.meta.url), "utf8");
+
+  // Instruments used to be a second hand-written table. US500 drifted to
+  // priceScale 2 / contractSize 10 against a feed quoting 1 digit and a contract
+  // size of 1, so the ticket estimated margin ten times over before the server
+  // refused the order on the mismatch.
+  assert.ok(
+    /mockMarketDataProvider\.getInstruments\(\)/.test(seed),
+    "the seed no longer derives instruments from the market data feed — the two tables can drift again",
+  );
+  assert.ok(
+    /priceScale: f\.digits/.test(seed) && /contractSize: BigInt\(f\.contractSize\)/.test(seed),
+    "the seed does not take priceScale and contractSize from the feed",
+  );
+  assert.ok(
+    !/\["US500", "US 500 Index"/.test(seed),
+    "a hand-written instrument table is back in the seed",
+  );
+
+  console.log("ok - instruments are derived from the feed, so scale and contract size cannot drift");
+}

@@ -4,6 +4,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { hashPassword } from "../lib/auth/password";
 import { PERMISSIONS, ROLE_PERMISSIONS } from "../lib/admin/permissions";
 import { demoSecretRef } from "../lib/providers/secret-ref";
+import { mockMarketDataProvider } from "../lib/providers/market-data";
 
 /**
  * The three demo personas, as real rows.
@@ -109,36 +110,40 @@ async function main() {
   ] as const;
 
   // ── instruments ────────────────────────────────────────────────────────
-  // contractSize is base-currency units per 1.0 lot, and it is NOT the same
-  // across asset classes. Using the FX figure everywhere made one lot of gold
-  // 100,000 ounces and one lot of Bitcoin 100,000 coins, so the smallest
-  // allowed order demanded more margin than any account holds and every
-  // non-FX order was refused. These are the conventional contract sizes.
+  // Instruments are taken from the market data feed itself, not typed out again.
+  //
+  // They were a second hand-written table, and it had drifted: US500 was seeded
+  // at priceScale 2 / contractSize 10 while the feed quotes it at 1 digit with a
+  // contract size of 1. The order ticket then estimated margin from the database
+  // against a price from the feed and was wrong by a factor of ten, and the
+  // server refused the order on the scale mismatch. Deriving both from one
+  // source means they cannot disagree again.
+  const CLASS: Record<string, string> = {
+    fx: "FX", metals: "METALS", indices: "INDICES", crypto: "CRYPTO", energy: "ENERGY",
+  };
+  const OFFERED = ["EURUSD", "XAUUSD", "US500", "BTCUSD", "UKOIL"];
+  const feed = await mockMarketDataProvider.getInstruments();
   const instruments = await Promise.all(
-    [
-      ["EURUSD", "Euro / US Dollar", "FX", "EUR", "USD", 5, 100_000n],
-      ["XAUUSD", "Gold / US Dollar", "METALS", "XAU", "USD", 2, 100n],
-      ["US500", "US 500 Index", "INDICES", "USD", "USD", 2, 10n],
-      ["BTCUSD", "Bitcoin / US Dollar", "CRYPTO", "BTC", "USD", 2, 1n],
-      ["UKOIL", "Brent Crude Oil", "ENERGY", "GBP", "USD", 2, 1_000n],
-    ].map(([symbol, displayName, assetClass, base, quote, priceScale, contractSize]) =>
-      db.instrument.create({
-        data: {
-          symbol: symbol as string,
-          displayName: displayName as string,
-          assetClass: assetClass as never,
-          baseCurrency: base as string,
-          quoteCurrency: quote as string,
-          priceScale: priceScale as number,
-          volumeScale: 2,
-          contractSize: contractSize as bigint,
-          minVolumeMinor: 1n,
-          maxVolumeMinor: 10_000n,
-          stepVolumeMinor: 1n,
-          isActive: true,
-        },
-      }),
-    ),
+    feed
+      .filter((f) => OFFERED.includes(f.symbol))
+      .map((f) =>
+        db.instrument.create({
+          data: {
+            symbol: f.symbol,
+            displayName: f.name,
+            assetClass: (CLASS[f.assetClass] ?? "FX") as never,
+            baseCurrency: f.baseCurrency,
+            quoteCurrency: f.quoteCurrency,
+            priceScale: f.digits,
+            volumeScale: 2,
+            contractSize: BigInt(f.contractSize),
+            minVolumeMinor: BigInt(Math.round(f.minVolume * 100)),
+            maxVolumeMinor: BigInt(Math.round(f.maxVolume * 100)),
+            stepVolumeMinor: BigInt(Math.round(f.volumeStep * 100)),
+            isActive: true,
+          },
+        }),
+      ),
   );
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
