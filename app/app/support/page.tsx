@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { BRAND } from "@/config/brand";
 import { PageHeader, Section } from "@/components/ui/page";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { NewTicketButton, TicketReply } from "@/components/domain/support-controls";
 import { EmptyState } from "@/components/ui/states";
 import { formatRelative, formatDateTime } from "@/lib/format";
@@ -20,10 +20,29 @@ const STATUS_TONE = {
 
 const PRIORITY_TONE = { LOW: "neutral", NORMAL: "neutral", HIGH: "warning", URGENT: "negative" } as const;
 
+/**
+ * Each card either goes somewhere or says why it does not.
+ *
+ * All three CTAs used to be bare buttons with no handler: "Start chat" opened
+ * nothing, "Browse" went nowhere, "Compose" composed nothing. Two of them had
+ * real destinations available all along.
+ */
 const CHANNELS = [
-  { icon: MessageSquare, title: "Live chat", body: "Typically replies in a few minutes", cta: "Start chat" },
-  { icon: BookOpen, title: "Help centre", body: "Guides for funding, verification and platforms", cta: "Browse" },
-  { icon: Mail, title: "Email", body: BRAND.supportEmail, cta: "Compose" },
+  {
+    icon: BookOpen, title: "Help centre",
+    body: "Guides for funding, verification and platforms",
+    cta: "Browse", href: "/faq",
+  },
+  {
+    icon: Mail, title: "Email",
+    body: BRAND.supportEmail,
+    cta: "Compose", href: `mailto:${BRAND.supportEmail}`,
+  },
+  {
+    icon: MessageSquare, title: "Live chat",
+    body: "Not available in this prototype — raise a ticket below and it is answered here",
+    cta: null, href: null,
+  },
 ];
 
 export default async function SupportPage() {
@@ -55,14 +74,19 @@ export default async function SupportPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         {CHANNELS.map((c) => (
           <div key={c.title} className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2">
-            <span className="grid place-items-center size-8 rounded-[8px] bg-accent-soft text-accent">
-              <c.icon className="size-4" aria-hidden />
-            </span>
-            <div>
-              <p className="text-[13.5px] font-medium text-ink">{c.title}</p>
-              <p className="text-[12px] text-ink-3 mt-0.5">{c.body}</p>
-            </div>
-            <Button variant="secondary" size="sm" className="mt-1 w-fit">{c.cta}</Button>
+            <c.icon className="size-5 text-accent" aria-hidden />
+            <p className="text-[14px] font-semibold text-ink">{c.title}</p>
+            <p className="text-[12.5px] text-ink-3 leading-relaxed">{c.body}</p>
+            {c.cta && c.href && (
+              <LinkButton
+                href={c.href}
+                variant="secondary"
+                size="sm"
+                className="mt-1 w-fit"
+              >
+                {c.cta}
+              </LinkButton>
+            )}
           </div>
         ))}
       </div>
