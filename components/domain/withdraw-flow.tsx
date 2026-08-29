@@ -40,9 +40,14 @@ export function WithdrawFlow({ accounts }: { accounts: WithdrawAccount[] }) {
   const [pending, startTransition] = React.useTransition();
 
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
-  const withdrawable = accounts.reduce((n, a) => n + a.freeMarginMinor, 0n);
+  // The figure shown beside "Available to withdraw" is the SELECTED account's,
+  // because that is what the server checks. It used to be every account's free
+  // margin added together, which offered a client a total no single withdrawal
+  // could draw on.
+  const withdrawable = account?.freeMarginMinor ?? 0n;
+  const anyFunds = accounts.reduce((n, a) => n + a.freeMarginMinor, 0n);
 
-  if (!accounts.length || withdrawable <= 0n) {
+  if (!accounts.length || anyFunds <= 0n) {
     return (
       <div className="bg-surface border border-line rounded-[10px] shadow-e1">
         <EmptyState

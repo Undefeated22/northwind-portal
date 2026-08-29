@@ -48,8 +48,8 @@ export async function AccountDetail({ id }: { id: string }) {
       <div className="bg-surface border border-line rounded-[10px] shadow-e1">
         <EmptyState
           icon={SlidersHorizontal}
-          title="Positions, orders and statements arrive in phase 04"
-          description="This account's open positions, order history, leverage requests and downloadable statements will live here."
+          title="Positions, orders and statements live in Reports"
+          description="Open positions, order history and transactions are filterable and exportable there, across every account."
         />
       </div>
     </div>

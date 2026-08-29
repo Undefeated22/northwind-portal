@@ -145,7 +145,7 @@ export default async function CompetitionsPage() {
             </Section>
           )}
 
-          <Section title="Leaderboard" description="Updated hourly while the competition is running.">
+          <Section title="Leaderboard" description="Standings as at the last scoring run. No scheduled scoring job runs in this prototype.">
             <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">

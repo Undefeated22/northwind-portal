@@ -71,7 +71,15 @@ export default async function AdminTradingPage() {
           delta={Number(totalPnl) / 100}
           deltaKind="money"
         />
-        <StatTile label="Filled orders" value={String(byStatus.FILLED ?? 0)} caption={`${byStatus.PENDING ?? 0} pending`} />
+        {/* OrderStatus has no PENDING member, so byStatus.PENDING was always
+            undefined and this tile reported "0 pending" no matter how many
+            orders were resting. WORKING is the status that means live on the
+            book; ACCEPTED is taken but not yet acknowledged. */}
+        <StatTile
+          label="Filled orders"
+          value={String(byStatus.FILLED ?? 0)}
+          caption={`${(byStatus.WORKING ?? 0) + (byStatus.ACCEPTED ?? 0)} working`}
+        />
       </div>
 
       {charts.length > 0 && (

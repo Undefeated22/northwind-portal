@@ -681,6 +681,10 @@ async function main() {
   entrants.splice(4, 0, { competitionId: live.id, userId: tobias.id, accountId: core.id,
     rank: 5, scoreBps: 3_100, pnlMinor: 2_940_000n, volumeMinor: 68_000n,
     currency: "USD", scale: 2, tradeCount: 186, joinedAt: day(16) });
+  // Rank follows the score, not array position. Tobias is spliced in at a fixed
+  // index, so assigning rank from position produced a leaderboard whose rank
+  // column contradicted the score column it claims to rank.
+  entrants.sort((a, b) => b.scoreBps - a.scoreBps);
   entrants.forEach((e, i) => { e.rank = i + 1; });
   await db.competitionParticipant.createMany({ data: entrants });
 

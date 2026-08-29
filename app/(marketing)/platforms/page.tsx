@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 };
 
 const TOOLS = [
-  { icon: LineChart, title: "Charting", body: "Candlestick, line and area across nine timeframes, with drawing tools and indicators that persist per instrument." },
+  { icon: LineChart, title: "Charting", body: "Candlesticks drawn in our own type and colour, with up and down separated by fill rather than hue alone. Drawing tools and saved indicators are not built." },
   { icon: Newspaper, title: "Research", body: "Analyst ideas with entry, target and stop, each labelled with its source, its timestamp and its limitations." },
-  { icon: CalendarClock, title: "Economic calendar", body: "Scheduled releases with forecast, previous and actual, filtered to the currencies you actually hold." },
+  { icon: CalendarClock, title: "Economic calendar", body: "Scheduled releases from the research provider, shown with the consent gate that governs every third-party tool. Currency filtering is not built." },
   { icon: Users, title: "Copy trading", body: "A marketplace where every strategy shows its worst drawdown beside its return, ranked risk-adjusted by default." },
 ];
 

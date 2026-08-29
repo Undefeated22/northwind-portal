@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { mockMarketDataProvider } from "@/lib/providers/market-data";
 import { Hero, Section, CtaLink } from "@/components/marketing/blocks";
 import { Badge } from "@/components/ui/badge";
 
@@ -19,6 +20,11 @@ const CLASS_BLURB: Record<string, string> = {
 };
 
 export default async function MarketsPage() {
+  // The typical spread comes from the feed that quotes these instruments, so
+  // the page can state a cost rather than only promising one in its description.
+  const feed = await mockMarketDataProvider.getInstruments();
+  const spreadBySymbol = new Map(feed.map((f) => [f.symbol, `${f.typicalSpreadPoints} pts`]));
+
   const instruments = await db.instrument.findMany({
     where: { isActive: true },
     orderBy: [{ assetClass: "asc" }, { symbol: "asc" }],
@@ -61,6 +67,7 @@ export default async function MarketsPage() {
                     <th scope="col" className="text-right label !text-[10px] px-4 py-2.5">Contract size</th>
                     <th scope="col" className="text-right label !text-[10px] px-4 py-2.5">Min / max lots</th>
                     <th scope="col" className="text-right label !text-[10px] px-4 py-2.5">Decimals</th>
+                    <th scope="col" className="text-right label !text-[10px] px-4 py-2.5">Typical spread</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -76,6 +83,9 @@ export default async function MarketsPage() {
                       </td>
                       <td className="px-4 py-2.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-3">
                         {i.priceScale}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
+                        {spreadBySymbol.get(i.symbol) ?? "—"}
                       </td>
                     </tr>
                   ))}

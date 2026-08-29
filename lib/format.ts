@@ -64,9 +64,17 @@ export const formatDate = (d: Date | string) =>
     .format(typeof d === "string" ? new Date(d) : d);
 
 /** "3 min ago" / "in 2 days" — for notifications and countdowns. */
-export function formatRelative(d: Date | string) {
+/**
+ * Relative time against an explicit clock.
+ *
+ * `nowMs` exists because this is called inside client components that are
+ * server-rendered first: reading Date.now() in both places produces two
+ * different strings for the same row and React reports a hydration mismatch.
+ * Server components can omit it — they render once.
+ */
+export function formatRelative(d: Date | string, nowMs?: number) {
   const then = (typeof d === "string" ? new Date(d) : d).getTime();
-  const diff = then - Date.now();
+  const diff = then - (nowMs ?? Date.now());
   const abs = Math.abs(diff);
   const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const units: [Intl.RelativeTimeFormatUnit, number][] = [

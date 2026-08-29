@@ -116,12 +116,12 @@ export default async function HomePage() {
       <Section className="bg-surface border-y border-line" title="What you can trade">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["Forex", "28 major, minor and exotic pairs, quoted to five decimal places."],
-            ["Metals", "Gold and silver against the dollar and the euro."],
+            ["Forex", "Major pairs, quoted to five decimal places."],
+            ["Metals", "Gold and silver against the dollar."],
             ["Indices", "Cash and futures CFDs on the major global benchmarks."],
-            ["Crypto", "Bitcoin, Ether and a short list of large-cap alternatives."],
-            ["Energy", "Brent and WTI crude, plus natural gas."],
-            ["Shares", "Single-stock CFDs on large caps in the US and Europe."],
+            ["Crypto", "Bitcoin and Ether against the dollar."],
+            ["Energy", "Brent and WTI crude."],
+            
           ].map(([title, body]) => (
             <Card key={title} title={title} body={body} />
           ))}

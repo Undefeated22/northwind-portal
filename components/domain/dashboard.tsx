@@ -4,6 +4,7 @@ import {
   ArrowUpFromLine, ArrowLeftRight, ShieldCheck, Gift, CandlestickChart,
 } from "lucide-react";
 import { requireUser, getPortfolio, getKycCase, getRecentActivity } from "@/lib/auth/dal";
+import { db } from "@/lib/db";
 import { PageHeader, Section } from "@/components/ui/page";
 import { StatTile, DeltaValue } from "@/components/data/figures";
 import { AllocationDonut } from "@/components/data/donut";
@@ -50,13 +51,23 @@ const ASSET_CLASS_LABEL: Record<string, string> = {
 
 export async function Dashboard() {
   // Four reads, all memoised by the DAL, all scoped to the signed-in user.
-  const [user, portfolio, kyc, activity, charts] = await Promise.all([
+  const [user, portfolio, kyc, activity, charts, competition] = await Promise.all([
     requireUser(),
     getPortfolio(),
     getKycCase(),
     getRecentActivity(5),
     getSurfaceCharts("CLIENT_DASHBOARD"),
+    // The card below described "Autumn Trading Cup", "Live" and "ends in 12
+    // days" as three hardcoded strings while these rows sat unread.
+    db.competition.findFirst({
+      where: { status: "LIVE" },
+      orderBy: { endsAt: "asc" },
+      select: { name: true, endsAt: true, status: true },
+    }),
   ]);
+  // Computed on the server so the render is pure — a Date.now() here would
+  // differ between the server pass and hydration.
+  const nowMs = Date.now();
 
   const { accounts, totals } = portfolio;
   const hasAccounts = accounts.length > 0;
@@ -209,24 +220,31 @@ export async function Dashboard() {
             )}
           </div>
 
-          <Link
-            href="/app/competitions"
-            className="group relative overflow-hidden rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex items-start gap-3 hover:border-accent-line transition-colors"
-          >
-            <span className="grid place-items-center size-9 rounded-[9px] bg-accent-soft text-accent shrink-0">
-              <Trophy className="size-4.5" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="flex items-center gap-2">
-                <span className="text-[13.5px] font-semibold text-ink">Autumn Trading Cup</span>
-                <Badge tone="accent">Live</Badge>
-              </span>
-              <span className="block text-[12.5px] text-ink-3 mt-0.5">
-                Simulated prize pool · ends in 12 days. Ranked on risk-adjusted return.
-              </span>
-            </span>
-            <ArrowRight className="size-4 text-ink-4 shrink-0 mt-1 group-hover:text-accent transition-colors" aria-hidden />
-          </Link>
+          {competition && (() => {
+            const daysLeft = Math.max(0, Math.ceil((competition.endsAt.getTime() - nowMs) / 86_400_000));
+            return (
+              <Link
+                href="/app/competitions"
+                className="group relative overflow-hidden rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex items-start gap-3 hover:border-accent-line transition-colors"
+              >
+                <span className="grid place-items-center size-9 rounded-[9px] bg-accent-soft text-accent shrink-0">
+                  <Trophy className="size-4.5" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="text-[13.5px] font-semibold text-ink">{competition.name}</span>
+                    <Badge tone="accent">{competition.status === "LIVE" ? "Live" : competition.status.toLowerCase()}</Badge>
+                  </span>
+                  <span className="block text-[12.5px] text-ink-3 mt-0.5">
+                    Simulated prize pool ·{" "}
+                    {daysLeft === 0 ? "ends today" : `ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`}.
+                    {" "}Ranked on risk-adjusted return.
+                  </span>
+                </span>
+                <ArrowRight className="size-4 text-ink-4 shrink-0 mt-1 group-hover:text-accent transition-colors" aria-hidden />
+              </Link>
+            );
+          })()}
         </div>
       </div>
     </div>
