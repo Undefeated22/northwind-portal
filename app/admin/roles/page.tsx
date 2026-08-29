@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Check, Minus } from "lucide-react";
 import { db } from "@/lib/db";
 import { checkPermission } from "@/lib/admin/dal";
 import { PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/admin/permissions";
@@ -106,10 +106,15 @@ export default async function AdminRolesPage() {
                       const has = r.permissions.some((p) => p.permission.key === key);
                       return (
                         <td key={r.id} className="px-3 py-2 text-center">
-                          <span className={cn(
-                            "inline-block size-2 rounded-full",
-                            has ? "bg-pos" : "bg-line-2",
-                          )} role="img" aria-label={has ? "granted" : "not granted"} />
+                          {/* Shape, not just hue. A green dot against a grey one
+                              is the same dot to a colour-blind reader, and this
+                              table is how someone checks who can move money.
+                              AGENTS.md: never colour-alone. */}
+                          {has ? (
+                            <Check className="inline-block size-3.5 text-pos" role="img" aria-label="granted" />
+                          ) : (
+                            <Minus className="inline-block size-3.5 text-ink-4" role="img" aria-label="not granted" />
+                          )}
                         </td>
                       );
                     })}
