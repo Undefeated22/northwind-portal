@@ -203,7 +203,22 @@ export async function decideWithdrawal(
 
       if (outcome === "REJECT") {
         if (!reason?.trim()) throw new AdminError("invalid", "A rejection needs a reason the client will see.");
-        await tx.withdrawal.update({ where: { id: w.id }, data: { status: "REJECTED" } });
+
+        // CLAIM the row before compensating it.
+        //
+        // The status read above and the write below are separate statements, and
+        // Postgres runs these transactions at Read Committed — two operators
+        // rejecting the same payout could both pass the read and both post a
+        // reversal, crediting the client twice for one withdrawal. Conditioning
+        // the update on the status makes the transition itself the lock: the
+        // second one matches zero rows and is refused.
+        const claimed = await tx.withdrawal.updateMany({
+          where: { id: w.id, status: { in: ["PENDING", "IN_REVIEW"] } },
+          data: { status: "REJECTED" },
+        });
+        if (claimed.count === 0) {
+          throw new AdminError("conflict", "This withdrawal was already decided by someone else.");
+        }
         await tx.transaction.update({ where: { id: w.transactionId }, data: { status: "REJECTED" } });
 
         // Give the money back.

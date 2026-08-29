@@ -105,7 +105,7 @@ const INTERNAL: SourceDef[] = [
   {
     key: "internal.equity.total",
     label: "Total client equity",
-    describes: "Ledger balance plus floating P&L across every account. A single figure.",
+    describes: "Ledger balance plus floating P&L across live accounts; demo excluded. A single figure.",
     unit: "MONEY_MINOR",
     series: false,
     fetch: async () => {

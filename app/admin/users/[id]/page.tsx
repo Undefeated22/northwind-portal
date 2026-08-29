@@ -45,7 +45,12 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
   });
   if (!u) notFound();
 
-  const balance = u.tradingAccounts.flatMap((a) => a.ledgerEntries).reduce((n, e) => n + e.amountMinor, 0n);
+  // Live accounts only, matching the client's own dashboard. A demo account
+  // carries a real 10,000.00 ledger credit, so summing everything showed staff
+  // a balance the client does not have and cannot withdraw.
+  const liveAccounts = u.tradingAccounts.filter((a) => a.kind !== "DEMO");
+  const balance = liveAccounts.flatMap((a) => a.ledgerEntries).reduce((n, e) => n + e.amountMinor, 0n);
+  const demoAccounts = u.tradingAccounts.length - liveAccounts.length;
   const points = u.pointsEntries.reduce((n, e) => n + e.delta, 0n);
   const roles = u.roles.map((r) => r.role.key);
   const canSuspend = staff.permissions.has("users.suspend");
@@ -91,7 +96,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       </div>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-        <StatTile label="Balance" value={formatAmount({ minor: balance, currency: "USD", scale: 2 })} unit="USD" caption="from the ledger" emphasis />
+        <StatTile label="Balance" value={formatAmount({ minor: balance, currency: "USD", scale: 2 })} unit="USD" caption={demoAccounts > 0 ? `from the ledger · ${demoAccounts} demo account${demoAccounts === 1 ? "" : "s"} excluded` : "from the ledger"} emphasis />
         <StatTile label="Accounts" value={String(u.tradingAccounts.length)} caption={`${u.tradingAccounts.filter((a) => a.kind === "LIVE").length} live`} />
         <StatTile label="Points" value={Number(points).toLocaleString("en-US")} caption="current balance" />
         <StatTile label="Deposits" value={String(u._count.deposits)} caption={`${u._count.withdrawals} withdrawals`} />

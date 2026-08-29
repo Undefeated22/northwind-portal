@@ -169,8 +169,17 @@ export const getOverview = cache(async () => {
     db.tradingAccount.count(),
     db.tradingAccount.count({ where: { kind: "LIVE" } }),
     db.withdrawal.count({ where: { status: { in: ["PENDING", "IN_REVIEW"] } } }),
-    db.ledgerEntry.aggregate({ where: { kind: "DEPOSIT" }, _sum: { amountMinor: true } }),
-    db.ledgerEntry.aggregate({ where: { kind: "WITHDRAWAL" }, _sum: { amountMinor: true } }),
+    // Live accounts only. A demo account is credited 10,000.00 as a real ledger
+    // row, so an unfiltered sum reports invented capital as money the business
+    // took in — the figure the overview leads with.
+    db.ledgerEntry.aggregate({
+      where: { kind: "DEPOSIT", account: { kind: { not: "DEMO" } } },
+      _sum: { amountMinor: true },
+    }),
+    db.ledgerEntry.aggregate({
+      where: { kind: "WITHDRAWAL", account: { kind: { not: "DEMO" } } },
+      _sum: { amountMinor: true },
+    }),
     db.supportTicket.count({ where: { closedAt: null } }),
     db.copyProvider.count({ where: { status: "ACTIVE" } }),
     db.copyFollower.count({ where: { status: "ACTIVE" } }),
