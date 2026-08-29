@@ -31,6 +31,8 @@ export type CurrentUser = {
   name: string;
   status: string;
   locale: string;
+  /** IANA zone the client chose in settings. Timestamps are rendered in it. */
+  timezone: string;
   kycStatus: "incomplete" | "in-review" | "approved" | "action-required";
   kycLevel: string;
   points: number;
@@ -61,6 +63,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       email: true,
       status: true,
       locale: true,
+      timezone: true,
       profile: { select: { givenName: true, familyName: true, displayName: true } },
       roles: { select: { role: { select: { key: true } } } },
       kycCases: {
@@ -90,6 +93,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     name: name || user.email,
     status: user.status,
     locale: user.locale,
+    timezone: user.timezone,
     kycStatus: kyc ? (KYC_STATUS_MAP[kyc.status] ?? "incomplete") : "incomplete",
     kycLevel: kyc?.level ?? "NONE",
     points: Number(points._sum.delta ?? 0n),

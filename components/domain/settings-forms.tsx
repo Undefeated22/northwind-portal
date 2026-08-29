@@ -117,7 +117,7 @@ export function PreferencesForm({ locale, timezone }: { locale: string; timezone
             {PREFERENCE_OPTIONS.locales.map((l) => <option key={l} value={l}>English</option>)}
           </Select>
         </Field>
-        <Field label="Timezone" htmlFor="timezone" hint="Timestamps across the portal are shown in this zone." error={state.fieldErrors?.timezone}>
+        <Field label="Timezone" htmlFor="timezone" hint="Timestamps on your security log and support threads are shown in this zone." error={state.fieldErrors?.timezone}>
           <Select id="timezone" name="timezone" defaultValue={timezone}>
             {PREFERENCE_OPTIONS.timezones.map((t) => <option key={t} value={t}>{t.replace(/_/g, " ")}</option>)}
           </Select>

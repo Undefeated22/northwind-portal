@@ -199,7 +199,7 @@ export default async function SecurityPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] text-ink">{EVENT_LABEL[e.kind] ?? e.kind}</p>
                     <p className="text-[11.5px] text-ink-3 font-[family-name:var(--font-mono)]">
-                      {formatDateTime(e.createdAt)} · {e.ip ?? "no IP"}
+                      {formatDateTime(e.createdAt, user.timezone)} · {e.ip ?? "no IP"}
                     </p>
                   </div>
                 </li>

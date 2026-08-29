@@ -120,7 +120,7 @@ export default async function SupportPage() {
                       )}
                     >
                       <p className="text-[11px] text-ink-3 mb-1">
-                        {m.isStaff ? "Support" : "You"} · {formatDateTime(m.createdAt)}
+                        {m.isStaff ? "Support" : "You"} · {formatDateTime(m.createdAt, user.timezone)}
                       </p>
                       <p className="text-[13px] text-ink-2 leading-relaxed">{m.body}</p>
                     </li>

@@ -51,17 +51,44 @@ export function formatCompact(value: number) {
   return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 }
 
-const dtf = new Intl.DateTimeFormat("en-GB", {
-  year: "numeric", month: "short", day: "2-digit",
-  hour: "2-digit", minute: "2-digit", hour12: false,
-});
+/**
+ * Timestamps carry an explicit zone.
+ *
+ * Without one, Intl uses the runtime's zone — which is the SERVER's during a
+ * server render and the VIEWER's after hydration, so the same row can show two
+ * different times. It also made the timezone preference on /app/settings a
+ * control that saved a value nothing read.
+ *
+ * Callers that have the signed-in user pass `user.timezone`. The default is UTC
+ * rather than the runtime's zone, so an omitted argument is at least stable.
+ */
+const DEFAULT_TZ = "UTC";
 
-export const formatDateTime = (d: Date | string) =>
-  dtf.format(typeof d === "string" ? new Date(d) : d).replace(",", "");
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+function dateTimeFormatter(timeZone: string) {
+  let f = dtfCache.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", {
+      year: "numeric", month: "short", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hour12: false, timeZone,
+    });
+    dtfCache.set(timeZone, f);
+  }
+  return f;
+}
 
-export const formatDate = (d: Date | string) =>
-  new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "2-digit" })
-    .format(typeof d === "string" ? new Date(d) : d);
+export const formatDateTime = (d: Date | string, timeZone: string = DEFAULT_TZ) =>
+  dateTimeFormatter(timeZone).format(typeof d === "string" ? new Date(d) : d).replace(",", "");
+
+const dfCache = new Map<string, Intl.DateTimeFormat>();
+export const formatDate = (d: Date | string, timeZone: string = DEFAULT_TZ) => {
+  let f = dfCache.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "2-digit", timeZone });
+    dfCache.set(timeZone, f);
+  }
+  return f.format(typeof d === "string" ? new Date(d) : d);
+};
 
 /** "3 min ago" / "in 2 days" — for notifications and countdowns. */
 /**
