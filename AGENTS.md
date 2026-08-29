@@ -312,6 +312,15 @@ database.
   instrument, which made one lot of gold 100,000 ounces and put the minimum
   order beyond any account's margin, so every non-FX order was refused.
 
+## Restarting the app
+Use `./ops/restart-app.sh`, never a hand-rolled kill-and-start. `kill` returns
+before the port is released, so starting immediately gives EADDRINUSE: the new
+process dies, the OLD one keeps serving, and it serves HTML naming chunks the
+rebuild already replaced. The page renders unstyled while every health check
+still reports 200. That failure has been self-inflicted twice. The script waits
+for the listener to disappear and then proves the stylesheet the page names
+actually resolves.
+
 ## The demo link
 `ops/tunnel-watch.sh` keeps a public link alive against a Cloudflare **quick**
 tunnel. Quick tunnels get a random hostname and die on their own — one lasted
