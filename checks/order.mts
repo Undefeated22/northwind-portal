@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   notionalMinor, marginRequiredMinor, validateVolume, validateProtection, lots,
 } from "../lib/trading/margin.js";
-import { applyFill } from "../lib/trading/position.js";
+import { applyFill, realisedPnlMinor } from "../lib/trading/position.js";
 
 /** 1.00 lot EURUSD at 1.08432, 1:200, USD account. */
 const eurusd = {
@@ -225,4 +225,55 @@ console.log("ok - netting: averages weight by size, partial closes keep their ba
   );
 
   console.log("ok - a reversal faces the margin its new side needs, not the side it came from");
+}
+
+/* ── an open position is marked, not zeroed ──────────────────────────────── */
+{
+  // After a PARTIAL close the remainder keeps its original entry, so it carries
+  // real unrealised P&L. Writing zero there invented or destroyed exactly that
+  // much free margin. These pin the sign: a long gains when price rises, a
+  // short when it falls. An inverted argument would flip every open position.
+  const inst3 = { contractSize: 100_000n, priceScale: 5, volumeScale: 2 };
+
+  // Long 1 lot from 1.08000, now 1.08500 -> +50 pips at 10.00/pip = +500.00
+  assert.equal(
+    realisedPnlMinor(108_000n, 108_500n, 100n, true, inst3, 2), 50_000n,
+    "a long in profit did not mark positive",
+  );
+  // Same long, price fallen -> negative.
+  assert.equal(
+    realisedPnlMinor(108_000n, 107_500n, 100n, true, inst3, 2), -50_000n,
+    "a long in loss did not mark negative",
+  );
+  // Short 1 lot from 1.08000, price RISEN -> loss.
+  assert.equal(
+    realisedPnlMinor(108_000n, 108_500n, 100n, false, inst3, 2), -50_000n,
+    "a short did not lose when the price rose — the longward flag is inverted",
+  );
+  // Short with price fallen -> profit.
+  assert.equal(
+    realisedPnlMinor(108_000n, 107_500n, 100n, false, inst3, 2), 50_000n,
+    "a short did not profit when the price fell",
+  );
+  // Marked at its own entry, an untouched position carries nothing.
+  assert.equal(realisedPnlMinor(108_000n, 108_000n, 100n, true, inst3, 2), 0n);
+
+  // The action must pass the sign from the position, not a constant.
+  const { readFileSync } = await import("node:fs");
+  const act = readFileSync(new URL("../lib/trading/actions.ts", import.meta.url), "utf8");
+  // Zeroing is correct for a CLOSE — a closed position holds nothing. It is
+  // wrong for a position that stays open, so only the closing write may do it.
+  const zeroWrites = [...act.matchAll(/unrealisedPnlMinor:\s*0n/g)];
+  assert.equal(zeroWrites.length, 1, `expected exactly one zeroing write (the close), found ${zeroWrites.length}`);
+  const around = act.slice(Math.max(0, zeroWrites[0].index - 160), zeroWrites[0].index + 160);
+  assert.ok(
+    /closedAt/.test(around),
+    "unrealised P&L is zeroed on a write that does not close the position",
+  );
+  assert.ok(
+    /netVolumeMinor > 0n,\s*\n\s*instrument,/.test(act),
+    "the longward flag is no longer derived from the position's own direction",
+  );
+
+  console.log("ok - a marked position keeps its sign: longs gain on a rise, shorts on a fall");
 }
