@@ -26,12 +26,19 @@ export type Tick = {
  * A stale or dropped stream SAYS so. Showing the last price with no indication
  * that it stopped arriving is how someone trades on a number that is minutes old.
  */
-export function LiveQuotes({
-  initial, children,
-}: {
-  initial: Tick[];
-  children: (ticks: Tick[], status: "live" | "connecting" | "stopped") => React.ReactNode;
-}) {
+/**
+ * Renders the market watch table itself rather than taking a render prop.
+ *
+ * A `children` function cannot cross the RSC boundary — a Server Component
+ * cannot hand a function to a Client Component — and this file did exactly that.
+ * It typechecked, linted, built and passed every check, then threw at runtime on
+ * the one page it was on. AGENTS.md has a section on this and I walked into it
+ * anyway, because I verified the stream with curl and never loaded the page.
+ *
+ * The client component owning its own markup is also simply the right shape:
+ * the data lives here, so the table belongs here.
+ */
+export function LiveQuotes({ initial }: { initial: Tick[] }) {
   const [ticks, setTicks] = React.useState<Tick[]>(initial);
   const [status, setStatus] = React.useState<"live" | "connecting" | "stopped">("connecting");
 
@@ -60,7 +67,43 @@ export function LiveQuotes({
     };
   }, []);
 
-  return <>{children(ticks, status)}</>;
+  return (
+    <>
+      <div className="px-3 pt-2">
+        <StreamStatus status={status} at={ticks[0]?.at} />
+      </div>
+      <table className="w-full text-[12.5px]">
+        <thead>
+          <tr className="border-b border-line">
+            <th className="text-left label !text-[9.5px] px-3 py-1.5">Symbol</th>
+            <th className="text-right label !text-[9.5px] px-2 py-1.5">Bid</th>
+            <th className="text-right label !text-[9.5px] px-3 py-1.5">Spread</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ticks.map((t) => (
+            <tr key={t.symbol} className="border-b border-line last:border-0 hover:bg-sunken/60">
+              <td className="px-3 py-1.5 font-medium text-ink">{t.symbol}</td>
+              <td className="px-2 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
+                {price(BigInt(t.bidMinor), t.scale)}
+              </td>
+              <td className="px-3 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-3">
+                {t.spreadPoints}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Minor units to a readable price, at the instrument's own scale. */
+function price(minor: bigint, digits: number): string {
+  const d = 10n ** BigInt(digits);
+  const neg = minor < 0n;
+  const a = neg ? -minor : minor;
+  return `${neg ? "-" : ""}${a / d}.${(a % d).toString().padStart(digits, "0")}`;
 }
 
 /**

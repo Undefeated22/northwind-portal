@@ -161,37 +161,7 @@ export async function WebTraderTool() {
             spreadPoints: q.spreadPoints,
             at: 0,
           }))}
-        >
-          {(ticks, status) => (
-            <>
-              <div className="px-3 pt-2">
-                <StreamStatus status={status} at={ticks[0]?.at} />
-              </div>
-              <table className="w-full text-[12.5px]">
-                <thead>
-                  <tr className="border-b border-line">
-                    <th className="text-left label !text-[9.5px] px-3 py-1.5">Symbol</th>
-                    <th className="text-right label !text-[9.5px] px-2 py-1.5">Bid</th>
-                    <th className="text-right label !text-[9.5px] px-3 py-1.5">Spread</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ticks.map((t) => (
-                    <tr key={t.symbol} className="border-b border-line last:border-0 hover:bg-sunken/60">
-                      <td className="px-3 py-1.5 font-medium text-ink">{t.symbol}</td>
-                      <td className="px-2 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">
-                        {price(BigInt(t.bidMinor), t.scale)}
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-3">
-                        {t.spreadPoints}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-        </LiveQuotes>
+        />
       </ToolPanel>
 
       {/* ── chart ────────────────────────────────────────────────────── */}
