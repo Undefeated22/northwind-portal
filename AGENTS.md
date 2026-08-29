@@ -312,6 +312,32 @@ database.
   instrument, which made one lot of gold 100,000 ounces and put the minimum
   order beyond any account's margin, so every non-FX order was refused.
 
+## Checks must be mutation-tested
+A check that passes while the property it names is violated is worse than no
+check: it certifies an invariant it is blind to. Six checks were mutation-tested
+by breaking the code they guard and observing. Four caught NOTHING — 0 of 4 real
+defects each, including a deleted same-person approval guard, an inverted
+transfer credit leg that destroyed money, and a dropped `userId` that made any
+notification writable by id.
+
+The cause was uniform: each declared its own copy of the logic and asserted
+against that. `Mirrors <production file>` in a header is not a mechanism; the
+mirror drifts and nothing reports it.
+
+The rule: **a check must import the code it certifies.** Where that code is
+inside a transaction or a `server-only` module, extract the DECISION into a plain
+module beside it — `lib/trading/margin.ts`, `lib/admin/four-eyes.ts`,
+`lib/funding/transfer.ts`, `lib/integrations/consent-resolve.ts` — and let the
+action persist what it decides. Where the property lives in a query shape
+(a WHERE clause, an orderBy), assert on the source text, scoped to the clause
+rather than the whole function; a whole-body match for `userId` passes on the
+`const { userId } = await requireSession()` above it.
+
+Two further rules earned the hard way: an oracle must not be the code under test
+(paging compared a walk against another call to the same function, so uniform row
+loss cancelled out), and a check asserting equality needs a case that MUST
+differ, or it is asserting a constant.
+
 ## Restarting the app
 Use `./ops/restart-app.sh`, never a hand-rolled kill-and-start. `kill` returns
 before the port is released, so starting immediately gives EADDRINUSE: the new

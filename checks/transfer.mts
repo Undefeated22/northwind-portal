@@ -1,49 +1,95 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkTransfer, transferLegs, freeMarginMinor } from "../lib/funding/transfer.js";
 
 /**
- * The double-entry invariant for an internal transfer, without a database.
- * Mirrors submitTransfer() in lib/funding/transfer-actions.ts.
+ * Internal transfers, exercised against the production rules.
+ *
+ * The previous version declared its own legsFor/sameAccount/freeMargin and
+ * asserted against those. Mutation testing put four real defects into
+ * transfer-actions.ts — inverting the credit leg so BOTH legs debited and money
+ * was destroyed on every transfer, swapping the free-margin ceiling for raw
+ * balance, neutralising the demo boundary, and orphaning the credit leg from its
+ * transaction — and this check caught NONE of them. Its only import was
+ * node:assert; deleting the module it "mirrored" would not have failed it.
  */
-type Leg = { accountId: string; amountMinor: bigint; kind: string; transactionId: string };
 
-function legsFor(from: string, to: string, amount: bigint, txId: string): Leg[] {
-  return [
-    { accountId: from, amountMinor: -amount, kind: "TRANSFER_OUT", transactionId: txId },
-    { accountId: to, amountMinor: amount, kind: "TRANSFER_IN", transactionId: txId },
-  ];
-}
-
-const legs = legsFor("core", "swing", 500_000n, "tx1");
-
-// THE invariant: the two legs of one transfer must sum to zero. If they do not,
-// money has been created or destroyed.
-assert.equal(legs.reduce((n, l) => n + l.amountMinor, 0n), 0n, "transfer legs do not sum to zero");
-assert.equal(legs.length, 2);
-assert.ok(legs.every((l) => l.transactionId === "tx1"), "legs must share one transactionId to be reconcilable");
-
-// Direction: the source is debited, the destination credited.
-assert.ok(legs.find((l) => l.accountId === "core")!.amountMinor < 0n);
-assert.ok(legs.find((l) => l.accountId === "swing")!.amountMinor > 0n);
-
-// A balance is the SUM of an account's entries, so the pair moves value without
-// changing the total across both accounts.
-const before = { core: 7_220_950n, swing: 3_100_490n };
-const after = {
-  core: before.core + legs.find((l) => l.accountId === "core")!.amountMinor,
-  swing: before.swing + legs.find((l) => l.accountId === "swing")!.amountMinor,
+const A = "acct-core", B = "acct-swing";
+const base = {
+  fromAccountId: A, toAccountId: B,
+  fromKind: "LIVE", toKind: "LIVE",
+  fromCurrency: "USD", toCurrency: "USD",
+  amountMinor: 50_000n,
+  freeMarginMinor: 100_000n,
 };
-assert.equal(after.core, 6_720_950n);
-assert.equal(after.swing, 3_600_490n);
-assert.equal(before.core + before.swing, after.core + after.swing, "total across accounts changed");
 
-// Same-account transfer is refused before any leg is written.
-const sameAccount = (from: string, to: string) => from !== to;
-assert.equal(sameAccount("core", "core"), false);
+/* ── double entry ────────────────────────────────────────────────────────── */
 
-// Free margin, not raw balance, is the ceiling: margin behind an open position
-// cannot be moved.
-const freeMargin = (balance: bigint, floating: bigint, usedMargin: bigint) => balance + floating - usedMargin;
-assert.equal(freeMargin(7_220_950n, 29_430n, 1_248_000n), 6_002_380n);
-assert.ok(freeMargin(1000n, 0n, 900n) < 1000n, "used margin must reduce what can be moved");
+const legs = transferLegs(A, B, 50_000n, "txn-1");
+assert.equal(legs.length, 2, "a transfer must have exactly two legs");
+assert.equal(
+  legs.reduce((n, l) => n + l.amountMinor, 0n), 0n,
+  "the legs do not sum to zero — this transfer creates or destroys money",
+);
+// Direction, not just magnitude: both legs negative also sums wrong, but both
+// positive would too if only |sum| were checked.
+assert.equal(legs[0].amountMinor, -50_000n, "the source leg is not a debit");
+assert.equal(legs[1].amountMinor, 50_000n, "the destination leg is not a credit");
+assert.equal(legs[0].accountId, A);
+assert.equal(legs[1].accountId, B);
+assert.equal(legs[0].kind, "TRANSFER_OUT");
+assert.equal(legs[1].kind, "TRANSFER_IN");
+assert.equal(
+  legs[0].transactionId, legs[1].transactionId,
+  "the legs do not share a transaction — the pair can never be reconciled",
+);
+assert.ok(legs[0].transactionId, "the legs carry no transaction id");
 
-console.log("ok - transfer: legs sum to zero, share a transaction, and free margin is the ceiling");
+/* ── free margin is the ceiling, not balance ─────────────────────────────── */
+
+// 1,000 balance, 400 held as margin behind an open position -> 600 movable.
+assert.equal(freeMarginMinor(100_000n, 0n, 40_000n), 60_000n);
+// Floating P&L counts too, in both directions.
+assert.equal(freeMarginMinor(100_000n, -20_000n, 40_000n), 40_000n);
+assert.equal(freeMarginMinor(100_000n, 20_000n, 40_000n), 80_000n);
+
+assert.equal(checkTransfer({ ...base, amountMinor: 100_000n }).ok, true, "moving exactly free margin was refused");
+assert.deepEqual(
+  checkTransfer({ ...base, amountMinor: 100_001n }),
+  { ok: false, reason: "FUNDS" },
+  "a transfer above free margin was allowed",
+);
+// The ceiling must not be the raw balance: margin behind a position is not movable.
+assert.deepEqual(
+  checkTransfer({ ...base, amountMinor: 90_000n, freeMarginMinor: 60_000n }),
+  { ok: false, reason: "FUNDS" },
+  "the ceiling is the balance rather than free margin — margin behind a position became movable",
+);
+
+/* ── the boundaries ──────────────────────────────────────────────────────── */
+
+assert.deepEqual(checkTransfer({ ...base, toAccountId: A }), { ok: false, reason: "SAME_ACCOUNT" });
+assert.deepEqual(checkTransfer({ ...base, amountMinor: 0n }), { ok: false, reason: "AMOUNT" });
+assert.deepEqual(checkTransfer({ ...base, amountMinor: -5n }), { ok: false, reason: "AMOUNT" },
+  "a negative transfer was accepted — it would credit the source account");
+
+// Demo capital must not cross into a live account, or real money into a sandbox.
+assert.deepEqual(checkTransfer({ ...base, fromKind: "DEMO" }), { ok: false, reason: "DEMO" },
+  "simulated capital could be moved into a live account");
+assert.deepEqual(checkTransfer({ ...base, toKind: "DEMO" }), { ok: false, reason: "DEMO" },
+  "real money could be moved into a demo account, destroying it");
+
+// No FX table exists, so a cross-currency transfer must be refused, not rated.
+assert.deepEqual(checkTransfer({ ...base, toCurrency: "EUR" }), { ok: false, reason: "CURRENCY" });
+
+/* ── the action must route through these ─────────────────────────────────── */
+
+const act = readFileSync(new URL("../lib/funding/transfer-actions.ts", import.meta.url), "utf8");
+assert.ok(/const verdict = checkTransfer\(\{/.test(act),
+  "submitTransfer no longer binds checkTransfer's verdict — the rules have been bypassed or reinlined");
+assert.ok(/if \(!verdict\.ok\)/.test(act),
+  "submitTransfer computes a verdict it does not act on");
+assert.ok(/transferLegs\(/.test(act),
+  "submitTransfer builds its ledger legs by hand again rather than from transferLegs");
+
+console.log("ok - transfer: legs sum to zero and share a transaction, free margin is the ceiling, demo is refused both ways");

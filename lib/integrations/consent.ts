@@ -1,4 +1,5 @@
 import "server-only";
+import { resolveConsent } from "./consent-resolve";
 import { cache } from "react";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth/dal";
@@ -53,14 +54,8 @@ export const getConsent = cache(async (integration: IntegrationView): Promise<Co
     select: { action: true, termsVersion: true, acceptedAt: true },
   });
 
-  if (!latest) return { status: "needed", reason: "never" };
-  if (latest.action === "REVOKED") {
-    return { status: "needed", reason: "revoked", previousVersion: latest.termsVersion };
-  }
-  if (latest.termsVersion !== integration.currentTermsVersion) {
-    return { status: "needed", reason: "outdated", previousVersion: latest.termsVersion };
-  }
-  return { status: "granted", version: latest.termsVersion, acceptedAt: latest.acceptedAt };
+  // The decision lives in ./consent-resolve so a check can exercise it.
+  return resolveConsent(integration.currentTermsVersion, latest as never);
 });
 
 /** Every integration the user has ever consented to — for the security centre. */

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { checkTransfer } from "../lib/funding/transfer.js";
 
 /**
  * A rejected withdrawal must give the money back.
@@ -87,10 +88,27 @@ assert.ok(
 
 // A demo balance is invented. If it can reach a live account it becomes
 // withdrawable, and then a payout request — through the ordinary UI.
+// Exercised against the real rule rather than matched as source text: the guard
+// moved into lib/funding/transfer.ts when that module was extracted, and a regex
+// pinned to its old location reported the boundary missing when it was intact.
+const live = {
+  fromAccountId: "a", toAccountId: "b", fromKind: "LIVE", toKind: "LIVE",
+  fromCurrency: "USD", toCurrency: "USD", amountMinor: 100n, freeMarginMinor: 10_000n,
+};
+assert.equal(checkTransfer(live).ok, true, "a live-to-live transfer was refused");
+assert.deepEqual(
+  checkTransfer({ ...live, fromKind: "DEMO" }), { ok: false, reason: "DEMO" },
+  "submitTransfer does not refuse demo accounts: simulated capital can fund a live account",
+);
+assert.deepEqual(
+  checkTransfer({ ...live, toKind: "DEMO" }), { ok: false, reason: "DEMO" },
+  "real money can be moved into a demo account, where it is destroyed",
+);
+
 const transfer = readFileSync(new URL("../lib/funding/transfer-actions.ts", import.meta.url), "utf8");
 assert.ok(
-  /from\.kind === "DEMO" \|\| to\.kind === "DEMO"/.test(transfer),
-  "submitTransfer does not refuse demo accounts: simulated capital can fund a live account",
+  /checkTransfer\(\{/.test(transfer),
+  "submitTransfer no longer routes through checkTransfer, so the demo boundary is not applied",
 );
 assert.ok(
   /kind: true/.test(transfer),

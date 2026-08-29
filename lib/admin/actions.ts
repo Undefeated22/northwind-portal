@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { personalSchema, addressSchema as kycAddressSchema } from "@/lib/kyc/schema";
+import { fourEyesDecision } from "./four-eyes";
 import {
   requirePermission, auditIn, requestIp, AdminError,
 } from "./dal";
@@ -269,8 +270,25 @@ export async function decideWithdrawal(
 
       // Four-eyes: above the threshold, two DIFFERENT approvers, and the second
       // needs its own permission. An admin cannot approve twice.
+      //
+      // The decision itself lives in lib/admin/four-eyes.ts so a check can
+      // import it. It used to be inline here, and the check that certified it
+      // was a hand-retyped copy that caught none of four mutations.
+      const decision = fourEyesDecision({
+        amountMinor: w.amountMinor,
+        approvedByUserId: w.approvedByUserId,
+        actorId: staff.id,
+        canSecondApprove: staff.permissions.has("withdrawals.second_approve"),
+      });
+      if (decision === "refused_same_person") {
+        throw new AdminError("conflict", "You gave the first approval — the second must come from someone else.");
+      }
+      if (decision === "refused_no_permission") {
+        throw new AdminError("forbidden", 'Your role does not include "Release an approved withdrawal".');
+      }
+
       const needsSecond = w.amountMinor >= FOUR_EYES_THRESHOLD_MINOR;
-      if (needsSecond && !w.approvedByUserId) {
+      if (decision === "first_approval") {
         await tx.withdrawal.update({
           where: { id: w.id },
           data: { approvedByUserId: staff.id, approvedAt: new Date(), status: "IN_REVIEW" },
@@ -283,10 +301,6 @@ export async function decideWithdrawal(
         return;
       }
       if (needsSecond) {
-        if (w.approvedByUserId === staff.id) {
-          throw new AdminError("conflict", "You gave the first approval — the second must come from someone else.");
-        }
-        await requirePermission("withdrawals.second_approve");
         await tx.withdrawal.update({
           where: { id: w.id },
           data: { secondApproverUserId: staff.id, secondApprovedAt: new Date(), status: "BROADCAST", sentAt: new Date() },

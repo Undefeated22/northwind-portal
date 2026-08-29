@@ -14,6 +14,14 @@ const q = quoteWithdrawal({ amountMinor: USD(500), freeMarginMinor: USD(10_000),
 assert.ok(q.ok);
 assert.equal(q.amountMinor, USD(500), "the client should receive the amount they typed");
 assert.equal(q.feeMinor, USD(1), "TRC20 fee is 1 USDT at 1.00");
+// netMinor is what actually reaches the client. It was the one quote field with
+// no assertion on it, and mutation testing changed it to `amountMinor - feeMinor`
+// — the exact "payout arrives short" inversion the comment below names — without
+// this file noticing.
+assert.equal(
+  q.netMinor, USD(500),
+  "netMinor is what the client receives: the fee is charged on top, never taken out of the payout",
+);
 // The debit is amount + fee. Getting this backwards is how a payout arrives short.
 assert.equal(q.amountMinor + q.feeMinor, USD(501));
 

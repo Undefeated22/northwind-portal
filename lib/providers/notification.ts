@@ -180,8 +180,19 @@ const SEEDED: readonly Omit<Notification, "userId">[] = [
   },
 ];
 
+/**
+ * Newest first, ties broken by id DESCENDING.
+ *
+ * The id tiebreak is not cosmetic. paging.ts requires rows sorted by
+ * (at desc, id desc) because `beforeCursor` compares that same pair; sorting by
+ * date alone leaves the order of tied rows undefined and inconsistent with the
+ * cursor, so a page boundary landing inside a tie delivers a row twice or skips
+ * it entirely. Two notifications written in the same millisecond is ordinary —
+ * a batch fanned out from one event does it every time.
+ */
 const newestFirst = (a: Notification, b: Notification) =>
-  Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+  (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 export function createMockNotificationProvider(
   options: MockNotificationOptions = {},

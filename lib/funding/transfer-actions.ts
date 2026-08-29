@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireFundingEligible, GateError } from "@/lib/auth/dal";
 import { formatAccount } from "./withdrawal";
+import { checkTransfer, transferLegs, freeMarginMinor } from "./transfer";
 
 export type TransferResult =
   | { ok: true; reference: string }
@@ -65,31 +66,40 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
       const to = accounts.find((a) => a.id === toAccountId);
       if (!from || !to) throw new Error("NO_ACCOUNT");
 
-      // A demo account is a sandbox, and its balance is invented. Letting it
-      // fund a live account would turn simulated capital into a withdrawable
-      // balance, and then into a payout request — through the ordinary UI, with
-      // no tampering. The boundary holds in BOTH directions: a live account
-      // topping up a demo one would quietly destroy real money.
-      if (from.kind === "DEMO" || to.kind === "DEMO") {
-        throw new Error("DEMO:A demo account cannot transfer to or from a live account. Its balance is simulated.");
-      }
-
-      // A cross-currency transfer needs a rate. Rather than invent one silently,
-      // refuse it — a wrong rate here is a real loss.
-      if (from.currency !== to.currency) {
-        throw new Error("CURRENCY:Transfers between accounts in different currencies are not available yet.");
-      }
-
+      // Read inside the transaction, from the ledger, so a concurrent movement
+      // cannot race the check.
       const balance = from.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
       const floating = from.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
       const usedMargin = from.positions.reduce((n, p) => n + p.marginMinor, 0n);
-      const freeMargin = balance + floating - usedMargin;
+      const freeMargin = freeMarginMinor(balance, floating, usedMargin);
 
-      if (amountMinor > freeMargin) {
-        throw new Error(
-          `FUNDS:That is more than the free margin on ${from.nickname}. ` +
-          `The most you can move is ${formatAccount(freeMargin, from.currency)}.`,
-        );
+      // Every refusal lives in lib/funding/transfer.ts so a check can import it.
+      // Inline, the check that certified these was a hand-typed copy and caught
+      // none of four mutations — including one that destroyed money on every
+      // transfer.
+      const verdict = checkTransfer({
+        fromAccountId: from.id, toAccountId: to.id,
+        fromKind: from.kind, toKind: to.kind,
+        fromCurrency: from.currency, toCurrency: to.currency,
+        amountMinor,
+        freeMarginMinor: freeMargin,
+      });
+      if (!verdict.ok) {
+        if (verdict.reason === "DEMO") {
+          throw new Error("DEMO:A demo account cannot transfer to or from a live account. Its balance is simulated.");
+        }
+        if (verdict.reason === "CURRENCY") {
+          throw new Error("CURRENCY:Transfers between accounts in different currencies are not available yet.");
+        }
+        if (verdict.reason === "FUNDS") {
+          throw new Error(
+            `FUNDS:That is more than the free margin on ${from.nickname}. ` +
+            // Clamped: a negative free margin would otherwise read as "the most
+            // you can move is -450.00".
+            `The most you can move is ${formatAccount(freeMargin > 0n ? freeMargin : 0n, from.currency)}.`,
+          );
+        }
+        throw new Error("FUNDS:That transfer cannot be made.");
       }
 
       const ref = `TRF-${from.number}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
@@ -117,18 +127,11 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
 
       // The two legs share a transactionId, so they can always be reconciled.
       await tx.ledgerEntry.createMany({
-        data: [
-          {
-            accountId: from.id, amountMinor: -amountMinor,
-            currency: from.currency, scale: from.scale,
-            kind: "TRANSFER_OUT", transactionId: transaction.id,
-          },
-          {
-            accountId: to.id, amountMinor,
-            currency: to.currency, scale: to.scale,
-            kind: "TRANSFER_IN", transactionId: transaction.id,
-          },
-        ],
+        data: transferLegs(from.id, to.id, amountMinor, transaction.id).map((leg) => ({
+          ...leg,
+          currency: from.currency,
+          scale: from.scale,
+        })),
       });
 
       await tx.notification.create({
