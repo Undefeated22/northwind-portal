@@ -9,6 +9,7 @@ import { LinkButton } from "@/components/ui/button";
 import { NewTicketButton, TicketReply } from "@/components/domain/support-controls";
 import { EmptyState } from "@/components/ui/states";
 import { formatRelative, formatDateTime } from "@/lib/format";
+import { SupportChat } from "@/components/domain/support-chat";
 import { cn } from "@/lib/cn";
 
 export const metadata: Metadata = { title: "Support" };
@@ -39,9 +40,11 @@ const CHANNELS = [
     cta: "Compose", href: `mailto:${BRAND.supportEmail}`,
   },
   {
-    icon: MessageSquare, title: "Live chat",
-    body: "Not available in this prototype — raise a ticket below and it is answered here",
-    cta: null, href: null,
+    icon: MessageSquare, title: "Chat",
+    // Not "Live chat": there is no presence signal behind that word, and a
+    // green light nobody is standing under is the thing this codebase removes.
+    body: "Answered by the same team as every ticket, in the same queue",
+    cta: null, href: null, chat: true,
   },
 ];
 
@@ -87,6 +90,7 @@ export default async function SupportPage() {
                 {c.cta}
               </LinkButton>
             )}
+            {"chat" in c && c.chat && <SupportChat />}
           </div>
         ))}
       </div>
