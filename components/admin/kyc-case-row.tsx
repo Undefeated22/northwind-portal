@@ -54,7 +54,7 @@ export function KycCaseRow({ kycCase: c, canDecide }: { kycCase: KycCase; canDec
 
   return (
     <article className={cn(
-      "rounded-[10px] border bg-surface shadow-e1 overflow-hidden",
+      "rounded-card border bg-surface shadow-e1 overflow-hidden",
       flagged ? "border-warn/50" : "border-line",
     )}>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
@@ -110,7 +110,7 @@ export function KycCaseRow({ kycCase: c, canDecide }: { kycCase: KycCase; canDec
               <p className="label mb-1">Documents</p>
               <ul className="flex flex-wrap gap-2">
                 {c.documents.map((d) => (
-                  <li key={d.id} className="inline-flex items-center gap-1.5 rounded-[6px] border border-line bg-surface px-2 py-1 text-[12px] text-ink-2">
+                  <li key={d.id} className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2 py-1 text-[12px] text-ink-2">
                     <FileText className="size-3.5 text-ink-3" aria-hidden />
                     {d.kind.toLowerCase().replace(/_/g, " ")}
                     <span className="text-ink-4">{(d.sizeBytes / 1000).toFixed(0)} kB</span>
@@ -133,7 +133,7 @@ export function KycCaseRow({ kycCase: c, canDecide }: { kycCase: KycCase; canDec
             onChange={(e) => setReason(e.target.value)}
             rows={2}
             placeholder="e.g. The proof of address is more than three months old."
-            className="w-full rounded-[6px] border border-line-2 bg-surface px-3 py-2 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
+            className="w-full rounded-control border border-line-2 bg-surface px-3 py-2 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" size="md" disabled={pending} onClick={() => decide("APPROVED")}>

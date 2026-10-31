@@ -51,7 +51,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
   // the picker; the figure shown is the selected account's.
   if (!accounts.length || anyFunds <= 0n) {
     return (
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+      <div className="bg-surface border border-line rounded-card shadow-e1">
         <EmptyState
           icon={Wallet}
           title="Nothing available to withdraw"
@@ -136,7 +136,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                 key={n.id}
                 type="button"
                 onClick={() => setNetwork(n)}
-                className="text-left rounded-[10px] border border-line bg-surface p-3.5 shadow-e1 hover:border-line-2 transition-colors outline-none flex flex-col gap-2.5"
+                className="text-left rounded-card border border-line bg-surface p-3.5 shadow-e1 hover:border-line-2 transition-colors outline-none flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13.5px] font-semibold text-ink">{n.label}</span>
@@ -155,14 +155,14 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
 
       {step >= 2 && asset && network && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
-          <div className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-4">
+          <div className="bg-surface border border-line rounded-card shadow-e1 p-4 flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="wd-account" className="label">From account</label>
               <select
                 id="wd-account"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="h-11 px-3 rounded-[6px] border border-line-2 bg-surface text-[14px] text-ink outline-none focus:border-accent"
+                className="h-11 px-3 rounded-control border border-line-2 bg-surface text-[14px] text-ink outline-none focus:border-accent"
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -184,7 +184,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                 aria-invalid={!!addressError}
                 aria-describedby={addressError ? "wd-address-error" : undefined}
                 className={cn(
-                  "w-full h-11 px-3 rounded-[6px] border bg-surface text-[14px] text-ink outline-none",
+                  "w-full h-11 px-3 rounded-control border bg-surface text-[14px] text-ink outline-none",
                   "font-[family-name:var(--font-mono)] placeholder:text-ink-4 transition-colors",
                   addressError ? "border-neg" : "border-line-2 focus:border-accent",
                 )}
@@ -209,7 +209,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                       aria-invalid={quote ? !quote.ok : false}
                       aria-describedby={quote && !quote.ok ? "wd-amount-error" : undefined}
                       className={cn(
-                        "w-full h-11 pl-3 pr-14 rounded-[6px] border bg-surface text-[16px] text-ink outline-none",
+                        "w-full h-11 pl-3 pr-14 rounded-control border bg-surface text-[16px] text-ink outline-none",
                         "font-[family-name:var(--font-mono)] tabular-nums placeholder:text-ink-4",
                         quote && !quote.ok ? "border-neg" : "border-line-2 focus:border-accent",
                       )}
@@ -255,15 +255,14 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="000000"
-                    className="w-full h-11 px-3 rounded-[6px] border border-line-2 bg-surface text-[16px] text-ink outline-none font-[family-name:var(--font-mono)] tracking-[0.3em] placeholder:text-ink-4 placeholder:tracking-normal focus:border-accent"
+                    className="w-full h-11 px-3 rounded-control border border-line-2 bg-surface text-[16px] text-ink outline-none font-[family-name:var(--font-mono)] tracking-[0.3em] placeholder:text-ink-4 placeholder:tracking-normal focus:border-accent"
                   />
                   <p className="text-[12px] text-ink-3">
                     {twoFactorEnrolled ? (
                       <>Enter the current code from your authenticator app.</>
                     ) : (
                       <>
-                        A live account would send this to your enrolled second factor. With none set up, this
-                        prototype accepts
+                        No second factor is set up on this account, so the confirmation code is
                         <span className="font-[family-name:var(--font-mono)] text-ink-2"> 000000</span>.{" "}
                         <a href="/app/security" className="text-accent hover:underline underline-offset-4">
                           Set one up
@@ -275,7 +274,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                 </div>
 
                 {quote.amountMinor >= 1_000_000n && (
-                  <div className="flex gap-2.5 rounded-[8px] bg-accent-soft px-3 py-2.5">
+                  <div className="flex gap-2.5 rounded-control bg-accent-soft px-3 py-2.5">
                     <Clock className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
                     <p className="text-[12.5px] text-ink-2 leading-relaxed">
                       Payouts of {formatAccount(1_000_000n, account.currency)} or more need approval from two
@@ -284,7 +283,7 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                   </div>
                 )}
 
-                <div className="flex gap-2.5 rounded-[8px] bg-warn-soft px-3 py-2.5">
+                <div className="flex gap-2.5 rounded-control bg-warn-soft px-3 py-2.5">
                   <TriangleAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
                   <p className="text-[12.5px] text-ink-2 leading-relaxed">
                     Check the address once more. A crypto payout is irreversible — sent to the wrong address or
@@ -302,10 +301,9 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
             )}
           </div>
 
-          <aside className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-2.5">
+          <aside className="bg-surface border border-line rounded-card shadow-e1 p-4 flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[13.5px] font-semibold text-ink">{asset.id} on {network.label}</h3>
-              <Badge tone="demo">Simulated</Badge>
             </div>
             <ol className="flex flex-col gap-2.5 mt-1">
               {[
@@ -324,10 +322,10 @@ export function WithdrawFlow({ accounts, twoFactorEnrolled }: { accounts: Withdr
                 </li>
               ))}
             </ol>
-            <div className="flex gap-2.5 rounded-[8px] bg-accent-soft px-3 py-2.5 mt-1">
+            <div className="flex gap-2.5 rounded-control bg-accent-soft px-3 py-2.5 mt-1">
               <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
               <p className="text-[12px] text-ink-2 leading-relaxed">
-                Nothing leaves a real wallet. The payout is recorded in this prototype&apos;s own ledger.
+                Withdrawals are not enabled: the payout is recorded on your statement, and no funds are sent to a wallet.
               </p>
             </div>
           </aside>
@@ -355,8 +353,8 @@ function Submitted({
   onAgain: () => void;
 }) {
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-4">
-      <span className="grid place-items-center size-12 rounded-[12px] bg-pos-soft text-pos">
+    <div className="bg-surface border border-line rounded-card shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-4">
+      <span className="grid place-items-center size-12 rounded-card bg-pos-soft text-pos">
         <Check className="size-5" strokeWidth={2.5} aria-hidden />
       </span>
       <div className="max-w-[52ch] flex flex-col gap-1.5">

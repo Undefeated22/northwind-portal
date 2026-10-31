@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { ListOrdered, Layers } from "lucide-react";
 import { db } from "@/lib/db";
+import { liveMarks } from "@/lib/trading/live-marks";
+import { markKey } from "@/lib/trading/mark";
 import { checkPermission } from "@/lib/admin/dal";
 import { Section } from "@/components/ui/page";
 import { Forbidden } from "@/components/admin/forbidden";
@@ -54,7 +56,7 @@ export default async function AdminTradingPage() {
       select: {
         id: true, netVolumeMinor: true, averagePriceMinor: true, unrealisedPnlMinor: true,
         marginMinor: true, currency: true, scale: true, openedAt: true,
-        instrument: { select: { symbol: true, priceScale: true } },
+        instrument: { select: { symbol: true, priceScale: true, volumeScale: true, contractSize: true } },
         account: { select: { number: true, user: { select: { profile: { select: { displayName: true } } } } } },
       },
     }),
@@ -65,8 +67,11 @@ export default async function AdminTradingPage() {
     db.order.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
 
+  // The desk sees the book marked LIVE; the stored mark only where a venue is silent.
+  const marks = await liveMarks(positions.map((p) => ({ ...p, accountScale: p.scale })));
+  const pnlOf = (p: (typeof positions)[number]) => marks.get(markKey(p.id, p.netVolumeMinor)) ?? p.unrealisedPnlMinor;
   const totalMargin = positions.reduce((n, p) => n + p.marginMinor, 0n);
-  const totalPnl = positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
+  const totalPnl = positions.reduce((n, p) => n + pnlOf(p), 0n);
   const byStatus = Object.fromEntries(counts.map((c) => [c.status, c._count._all]));
 
   return (
@@ -107,7 +112,7 @@ export default async function AdminTradingPage() {
         title="Market feed"
         description="How the price chart behaves for every client."
       >
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4">
+        <div className="rounded-card border border-line bg-surface shadow-e1 p-4">
           <FeedControls canWrite={canWriteContent} initial={feed} />
         </div>
       </Section>
@@ -118,11 +123,11 @@ export default async function AdminTradingPage() {
       >
         <div className="flex flex-col gap-3">
           {canWriteContent && (
-            <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4">
+            <div className="rounded-card border border-line bg-surface shadow-e1 p-4">
               <HouseStudyForm symbols={instruments.map((i) => i.symbol)} />
             </div>
           )}
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             {studies.length ? (
               <ul className="divide-y divide-line">
                 {studies.map((r) => (
@@ -158,7 +163,7 @@ export default async function AdminTradingPage() {
       </Section>
 
       <Section title={`Open positions (${positions.length})`}>
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {positions.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-[12.5px]">
@@ -183,8 +188,8 @@ export default async function AdminTradingPage() {
                       <td className="px-3 py-2 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">{lots(p.netVolumeMinor)}</td>
                       <td className="px-3 py-2 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">{px(p.averagePriceMinor, p.instrument.priceScale)}</td>
                       <td className="px-3 py-2 text-right font-[family-name:var(--font-mono)] tabular-nums text-ink-2">{formatAmount({ minor: p.marginMinor, currency: "USD", scale: 2 })}</td>
-                      <td className={cn("px-3 py-2 text-right font-[family-name:var(--font-mono)] tabular-nums", p.unrealisedPnlMinor >= 0n ? "text-pos" : "text-neg")}>
-                        {formatAmount({ minor: p.unrealisedPnlMinor, currency: "USD", scale: 2 }, { signed: true })}
+                      <td className={cn("px-3 py-2 text-right font-[family-name:var(--font-mono)] tabular-nums", pnlOf(p) >= 0n ? "text-pos" : "text-neg")}>
+                        {formatAmount({ minor: pnlOf(p), currency: "USD", scale: 2 }, { signed: true })}
                       </td>
                       <td className="px-3 py-2 text-ink-3 whitespace-nowrap">{formatRelative(p.openedAt)}</td>
                     </tr>
@@ -199,7 +204,7 @@ export default async function AdminTradingPage() {
       </Section>
 
       <Section title="Recent orders" description="Newest 40 across all clients">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {orders.length ? (
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-[12.5px]">
@@ -240,7 +245,7 @@ export default async function AdminTradingPage() {
       </Section>
 
       <Section title={`Instruments (${instruments.length})`}>
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {instruments.map((i) => (
               <li key={i.id} className="flex items-center gap-3 px-4 py-2 text-[12.5px]">

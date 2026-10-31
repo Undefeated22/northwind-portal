@@ -51,7 +51,7 @@ export default async function ArticlePage({ params }: PageProps<"/education/[slu
           ))}
         </div>
 
-        <aside className="mt-9 flex gap-3 rounded-[10px] border border-accent-line bg-accent-soft p-5">
+        <aside className="mt-9 flex gap-3 rounded-card border border-accent-line bg-accent-soft p-5">
           <Lightbulb className="size-5 text-accent shrink-0 mt-0.5" aria-hidden />
           <div>
             <h2 className="text-[13px] font-semibold text-accent uppercase tracking-[0.06em]">Worth remembering</h2>

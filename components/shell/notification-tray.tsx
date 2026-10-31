@@ -34,7 +34,7 @@ export function NotificationTray({
         <button
           type="button"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-          className="relative grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken transition-colors outline-none"
+          className="relative grid place-items-center size-9 rounded-control text-ink-2 hover:bg-sunken transition-colors outline-none"
         >
           <Bell className="size-[18px]" aria-hidden />
           {unread > 0 && (
@@ -75,7 +75,7 @@ export function NotificationTray({
             ))
           ) : (
             <div className="flex flex-col items-center text-center gap-2 px-6 py-10">
-              <span className="grid place-items-center size-10 rounded-[10px] bg-sunken text-ink-3">
+              <span className="grid place-items-center size-10 rounded-card bg-sunken text-ink-3">
                 <Inbox className="size-4.5" aria-hidden />
               </span>
               <p className="text-[13.5px] font-medium text-ink">You&apos;re all caught up</p>

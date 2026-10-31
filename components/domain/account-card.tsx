@@ -32,7 +32,7 @@ export function AccountCard({ account }: { account: AccountView }) {
   const marginUse = equity > 0 ? (Number(account.usedMarginMinor) / equity) * 100 : 0;
 
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden flex flex-col
+    <div className="bg-surface border border-line rounded-card shadow-e1 overflow-hidden flex flex-col
                     hover:border-line-2 transition-colors duration-[120ms]">
       <div className="flex items-start justify-between gap-3 px-4 pt-3.5 pb-3">
         <div className="min-w-0">
@@ -94,7 +94,7 @@ export function AccountCard({ account }: { account: AccountView }) {
         </LinkButton>
         <Link
           href={`/app/accounts/${account.id}`}
-          className="grid place-items-center h-8 w-8 rounded-[6px] text-ink-3 hover:text-ink hover:bg-sunken"
+          className="grid place-items-center h-8 w-8 rounded-control text-ink-3 hover:text-ink hover:bg-sunken"
           aria-label={`View ${account.nickname}`}
         >
           <ArrowRight className="size-4" aria-hidden />

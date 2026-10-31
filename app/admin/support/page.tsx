@@ -48,7 +48,7 @@ export default async function AdminSupportPage() {
             {open.map((t) => <TicketThread key={t.id} ticket={t} canReply={canReply} />)}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={LifeBuoy} title="No open tickets" description="Everything has been resolved." />
           </div>
         )}

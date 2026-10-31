@@ -116,7 +116,7 @@ export function VerificationCard({
   const t = TONE[copy.tone];
 
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+    <div className="bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
       <div className={cn("px-4 py-3 flex items-center gap-3", t.bg)}>
         <ShieldCheck className={cn("size-4", t.text)} aria-hidden />
         <div className="flex-1 min-w-0">

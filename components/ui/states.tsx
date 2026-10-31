@@ -23,7 +23,7 @@ export function EmptyState({
     <div className={cn("flex flex-col items-center text-center px-6 py-14 gap-3", className)}>
       <div
         className={cn(
-          "grid place-items-center size-12 rounded-[12px] border",
+          "grid place-items-center size-12 rounded-card border",
           variant === "filtered"
             ? "bg-warn-soft border-transparent text-warn"
             : "bg-sunken border-line text-ink-3",
@@ -54,7 +54,7 @@ export function ErrorState({
 }) {
   return (
     <div className="flex flex-col items-center text-center px-6 py-14 gap-3">
-      <div className="grid place-items-center size-12 rounded-[12px] bg-neg-soft text-neg">
+      <div className="grid place-items-center size-12 rounded-card bg-neg-soft text-neg">
         <AlertTriangle className="size-5" strokeWidth={1.75} aria-hidden />
       </div>
       <h3 className="text-[15px] font-semibold text-ink">{title}</h3>

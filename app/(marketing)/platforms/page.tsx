@@ -43,8 +43,8 @@ export default async function PlatformsPage() {
       <Section title="What's built in">
         <div className="grid gap-4 sm:grid-cols-2">
           {TOOLS.map((t) => (
-            <article key={t.title} className="flex gap-4 rounded-[10px] border border-line bg-surface p-5 shadow-e1">
-              <span className="grid place-items-center size-10 rounded-[10px] bg-accent-soft text-accent shrink-0">
+            <article key={t.title} className="flex gap-4 rounded-card border border-line bg-surface p-5 shadow-e1">
+              <span className="grid place-items-center size-10 rounded-card bg-accent-soft text-accent shrink-0">
                 <t.icon className="size-5" aria-hidden />
               </span>
               <div>
@@ -96,7 +96,7 @@ export default async function PlatformsPage() {
           })}
         </div>
         <p className="text-[13px] text-ink-3">
-          Downloads are available from inside your account. Nothing is installable from this prototype.
+          Desktop installers are not yet available.
         </p>
       </Section>
     </>

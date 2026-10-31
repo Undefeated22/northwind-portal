@@ -1,0 +1,27 @@
+# Drives the order engine (limit/stop triggers, stop loss / take profit,
+# stop-out) when nobody has the trader open. The live price stream runs the
+# engine every few seconds while anyone is watching; this is the floor.
+#
+# GitHub runs schedules from the default branch only, at best every five
+# minutes and sometimes later under load. A dedicated scheduler (Vercel Pro
+# cron, or any uptime pinger) can call the same endpoint more often.
+name: order-engine
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run one engine pass
+        env:
+          ENGINE_URL: https://northwind-portal-five.vercel.app/api/cron/engine
+          ENGINE_CRON_SECRET: ${{ secrets.ENGINE_CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 90 \
+            -H "Authorization: Bearer ${ENGINE_CRON_SECRET}" \
+            "$ENGINE_URL"

@@ -20,7 +20,7 @@ export function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         sideOffset={sideOffset}
-        className={cn("z-50 rounded-[10px] border border-line bg-raised shadow-e3 outline-none", className)}
+        className={cn("z-50 rounded-card border border-line bg-raised shadow-e3 outline-none", className)}
       >
         {children}
       </PopoverPrimitive.Content>

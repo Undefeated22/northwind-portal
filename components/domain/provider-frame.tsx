@@ -2,7 +2,6 @@ import { ExternalLink, ShieldCheck } from "lucide-react";
 import { getIntegration, getConsent } from "@/lib/integrations/consent";
 import { ConsentGate } from "./consent-gate";
 import { EmptyState } from "@/components/ui/states";
-import { Badge } from "@/components/ui/badge";
 import { TabNav } from "@/components/ui/tab-nav";
 import { cn } from "@/lib/cn";
 
@@ -46,7 +45,7 @@ export async function ProviderFrame({
   if (!integration || !integration.isActive) {
     return (
       <ToolShell title={title} description={description}>
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+        <div className="bg-surface border border-line rounded-card shadow-e1">
           <EmptyState
             icon={ExternalLink}
             title="This service is unavailable"
@@ -70,7 +69,7 @@ export async function ProviderFrame({
 
   return (
     <ToolShell title={title} description={description}>
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+      <div className="bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
         {/* Vendor attribution and the data statement stay visible while the tool
             is in use, not only at the moment consent was given. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 border-b border-line bg-sunken/70">
@@ -81,7 +80,7 @@ export async function ProviderFrame({
             receives {integration.dataShared.split(";")[0]?.trim().toLowerCase()}
           </p>
           <div className="ml-auto flex items-center gap-2">
-            <Badge tone="demo">Simulated</Badge>
+            
             <a
               href="/app/security"
               className="text-[12px] text-accent hover:underline underline-offset-4"
@@ -140,7 +139,7 @@ export function ToolPanel({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-[8px] border border-line bg-canvas/60 overflow-hidden", className)}>
+    <section className={cn("rounded-control border border-line bg-canvas/60 overflow-hidden", className)}>
       <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-line">
         <h2 className="label">{title}</h2>
         {action}

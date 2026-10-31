@@ -49,7 +49,7 @@ const FieldContext = React.createContext<{ id: string; describedBy?: string; inv
 });
 
 const control =
-  "w-full h-[var(--control-h)] px-3 rounded-[6px] border bg-surface text-[14px] text-ink outline-none " +
+  "w-full h-[var(--control-h)] px-3 rounded-control border bg-surface text-[14px] text-ink outline-none " +
   "placeholder:text-ink-4 transition-colors duration-[120ms] disabled:opacity-50 disabled:cursor-not-allowed";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(

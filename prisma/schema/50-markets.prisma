@@ -4,7 +4,9 @@ model Instrument {
   symbol          String           @unique
   displayName     String
   assetClass      AssetClass
-  baseCurrency    String           @db.Char(3)
+  /// An index or commodity has no currency base — the feed reports US500 / UKOIL.
+  /// quoteCurrency stays Char(3): it is what money is denominated in.
+  baseCurrency    String           @db.VarChar(12)
   quoteCurrency   String           @db.Char(3)
   /// Decimal places for every `*PriceMinor` on this instrument. 5 → 1.08432.
   priceScale      Int              @default(5)
@@ -91,6 +93,11 @@ model Order {
   expiresAt            DateTime?
   /// How long the order stays working. GTC orders leave expiresAt null.
   timeInForce          TimeInForce    @default(GTC)
+  /// Who raised the order. The engine raises STOP_LOSS / TAKE_PROFIT / STOP_OUT
+  /// closes itself, and a statement must be able to say why a position closed.
+  origin               OrderOrigin    @default(CLIENT)
+  /// Why an order ended REJECTED or EXPIRED, in words the client can act on.
+  statusReason         String?
   account              TradingAccount @relation(fields: [accountId], references: [id])
   instrument           Instrument     @relation(fields: [instrumentId], references: [id])
   trades               Trade[]
@@ -98,6 +105,7 @@ model Order {
   @@index([accountId, status])
   @@index([accountId, placedAt])
   @@index([instrumentId, status])
+  @@index([status])
 }
 
 /// One execution (full or partial fill) of an Order at a real price, with its cash costs.
@@ -142,6 +150,10 @@ model Position {
   /// Marked to market, in the account's currency. Signed.
   unrealisedPnlMinor BigInt         @default(0)
   marginMinor        BigInt         @default(0)
+  /// Protective levels at the instrument price scale. The engine closes the
+  /// position when the closing side of the quote reaches either.
+  stopLossMinor      BigInt?
+  takeProfitMinor    BigInt?
   currency           String         @db.Char(3)
   scale              Int            @default(2)
   openedAt           DateTime       @default(now())
@@ -196,6 +208,13 @@ enum TimeInForce {
   DAY
   IOC
   FOK
+}
+
+enum OrderOrigin {
+  CLIENT
+  STOP_LOSS
+  TAKE_PROFIT
+  STOP_OUT
 }
 
 enum OrderStatus {

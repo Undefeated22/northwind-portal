@@ -45,7 +45,7 @@ export async function AccountDetail({ id }: { id: string }) {
         <StatTile label="Open positions" value={String(account.openPositions)} caption={`1:${account.leverage} leverage`} />
       </div>
 
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+      <div className="bg-surface border border-line rounded-card shadow-e1">
         <EmptyState
           icon={SlidersHorizontal}
           title="Positions, orders and statements live in Reports"

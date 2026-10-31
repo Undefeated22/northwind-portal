@@ -14,7 +14,7 @@ export default function AboutPage() {
       <Hero
         eyebrow="About"
         title="What this is, stated plainly"
-        lede="A working design prototype of a trading client portal, built end to end — interface, database, authentication, back office and all."
+        lede="A trading client portal built end to end — interface, database, authentication, back office and all."
       />
 
       <Section>
@@ -40,11 +40,9 @@ export default function AboutPage() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <h2 className="text-[19px] font-semibold text-ink">What it does not claim</h2>
+            <h2 className="text-[19px] font-semibold text-ink">Regulatory status</h2>
             <p className="text-[14.5px] text-ink-2 leading-relaxed">
-              {SITE.prototypeNotice} There is no licence, no regulator, no registration number and no real
-              money. Every price, balance, strategy and competition on this site is generated. We would rather
-              say that here than let a convincing interface imply otherwise.
+              {SITE.disclosure} Northwind Markets holds no licence and no registration number.
             </p>
           </div>
 

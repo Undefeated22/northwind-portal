@@ -44,7 +44,7 @@ export default async function PromotionsPage() {
       />
 
       {promotions.length === 0 && (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+        <div className="rounded-card border border-line bg-surface shadow-e1">
           <EmptyState icon={Megaphone} title="No active promotions" description="Offers you are eligible for will appear here with their terms and end dates." />
         </div>
       )}
@@ -57,7 +57,7 @@ export default async function PromotionsPage() {
                 const status = mine.get(p.id);
                 const ended = p.status === "ENDED";
                 return (
-                  <article key={p.id} className="flex flex-col rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+                  <article key={p.id} className="flex flex-col rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
                     <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-line">
                       <h3 className="text-[15px] font-semibold text-ink">{p.title}</h3>
                       <Badge tone={TONE[p.status as keyof typeof TONE]}>{p.status.toLowerCase()}</Badge>
@@ -75,7 +75,7 @@ export default async function PromotionsPage() {
                       </p>
 
                       {/* Terms are on the card, not behind a link nobody opens. */}
-                      <details className="rounded-[8px] border border-line bg-sunken/50 px-3 py-2">
+                      <details className="rounded-control border border-line bg-sunken/50 px-3 py-2">
                         <summary className="text-[12.5px] text-ink-2 cursor-pointer select-none">Terms</summary>
                         <p className="text-[12px] text-ink-3 leading-relaxed mt-2">{p.terms}</p>
                       </details>
@@ -103,7 +103,7 @@ export default async function PromotionsPage() {
       )}
 
       <p className="text-[12px] text-ink-3 max-w-[80ch]">
-        Simulated promotions. Terms shown are illustrative and no credit, rebate or bonus is actually issued.
+        Terms shown are illustrative; no credit, rebate or bonus is issued.
       </p>
     </div>
   );

@@ -275,6 +275,33 @@ whatever is switched on for them, in the order set there.
   kept out of the server-only module so a check can exercise it). A balance past
   2^53 must still print exactly.
 
+## Live market data
+`lib/providers/live-market-data.ts` is the provider the APP runs on (`marketData`).
+It prices a symbol from a real venue when `LIVE_SOURCES` has a row for it
+(BTC/ETH from Coinbase, EUR/USD, GBP/USD and gold-via-PAXG from Kraken — public
+data, no key), prices EVERY other listed coin from Coinbase's public product list,
+and falls back to the generated model for the rest (US500, UKOIL). Checks keep
+importing the mock and stay deterministic.
+
+- **The venue supplies the mid; the platform spread is applied around it.** The
+  costs /pricing and /markets publish must stay true.
+- **A quote older than 60s is never served as current** — the call throws
+  `feed_unavailable` and the UI shows a failure. Never fall back to a generated
+  price for a live symbol.
+- Venue decimals become integer points through `decimalToPoints`, never a float.
+- Admin price shaping (lib/market/feed.ts) only ever moves generated symbols.
+- **The crypto catalogue is synced, not hand-written.** `prisma/sync-crypto.ts`
+  creates an Instrument row for each tradable USD coin (dry run by default,
+  `--apply` to write), deactivates delisted ones, and never rewrites an existing
+  row's scales. Terms come from `lib/market/crypto-spec.ts`, which the provider
+  uses too — `checks/crypto-spec.mts` covers it.
+- **One request prices all ~400 coins.** Never quote the catalogue symbol by
+  symbol; a per-coin request blows through the venue's rate limit.
+- **The homepage FEATURES a selection** (non-crypto + top coins by 24h volume).
+  It must never chart every instrument — /markets carries the full list.
+- Adding indices / energy needs a licensed data source and key;
+  add its adapter beside the Coinbase one and a row per symbol in `LIVE_SOURCES`.
+
 ## Conventions
 - `lib/nav.ts` is the single source of truth for the side rail, command palette and
   mobile sheet. Add a route there, in one place.
@@ -301,9 +328,12 @@ database.
   check made before the transaction can be raced by a concurrent order.
 - **Only orders that increase exposure face the margin test.** Closing or
   reducing frees margin; refusing those would trap a client in a position.
-- **A pending order is recorded WORKING and never filled.** Nothing here watches
-  the tape, and writing a fill that did not happen is the lie this repo does not
-  tell.
+- **A pending order is recorded WORKING and filled only by the engine**, when the
+  live quote reaches its level — never at placement, and never on a closed
+  session's frozen quote. See "The order engine" below.
+- **Every fill goes through `lib/trading/execute.ts`** (`persistFill`) — client
+  market orders and every engine execution alike. Never write a trade, a
+  position or a PNL ledger leg anywhere else.
 - **No FX.** An instrument whose quote currency is not the account's is refused
   rather than converted — `FxRate` is empty and an invented rate is a real loss.
   A quote whose scale disagrees with the instrument is refused too; assuming one
@@ -311,6 +341,44 @@ database.
 - `contractSize` is per asset class, not a constant. It was 100,000 for every
   instrument, which made one lot of gold 100,000 ounces and put the minimum
   order beyond any account's margin, so every non-FX order was refused.
+
+## Mark-to-market
+- **Floating P&L is marked LIVE** (`lib/trading/mark.ts` pure, `live-marks.ts`
+  I/O). `Position.unrealisedPnlMinor` is only the mark at the last fill — a
+  fallback for display when a venue is silent, never an input to a money check.
+- **Longs mark at the bid, shorts at the ask**, truncated toward zero.
+- **Money checks refuse when a position is unpriced.** Withdrawal, transfer and
+  any order that ADDS margin take marks before the transaction and apply them
+  with `floatingFromMarks`, which returns null on a missing or resized position.
+  Reducing or closing never needs a mark, so a feed outage cannot trap a client.
+
+## The order engine
+`lib/trading/engine.ts` decides (pure, `checks/engine.mts`, mutation-tested);
+`lib/trading/engine-run.ts` persists. One pass: expire → trigger → protect →
+stop out.
+
+- **Triggers are judged on the side the order trades**: LIMIT BUY when the ask ≤
+  limit, LIMIT SELL when the bid ≥ limit, STOP BUY when the ask ≥ stop, STOP
+  SELL when the bid ≤ stop. A triggered order fills at the prevailing price
+  (a limit gets its level or better), and an order that adds exposure faces the
+  same live free-margin test as a client's — failing it REJECTS with a reason.
+- **Stop loss / take profit live on the Position**, set by the order that opens
+  or adds to it, cleared on a reversal. A long is judged on the bid, a short on
+  the ask; if both are through, the stop loss wins.
+- **Stop-out at 50% margin level** closes the largest LOSS first and stops as
+  soon as the account is back above the level. An account with any unpriced
+  position is not judged.
+- **Every action claims its row inside its own transaction** (order still
+  WORKING; position still open at the judged size). Concurrent passes, client
+  cancels and the engine cannot double-fill or double-close.
+- **Engine-raised orders carry `origin`** (STOP_LOSS / TAKE_PROFIT / STOP_OUT)
+  and a `statusReason`, and every fill, rejection, expiry and close notifies
+  the client on the TRADING channel.
+- **What runs it:** the quote stream (throttled to one pass per 5s per instance,
+  while anyone is watching), `/api/cron/engine` (bearer `CRON_SECRET`, timing-
+  safe compare, refuses everything when the variable is unset), the daily Vercel
+  cron (Hobby plan limit) and `.github/workflows/order-engine.yml` every five
+  minutes (secret `ENGINE_CRON_SECRET`; schedules run from `main` only).
 
 ## Checks must be mutation-tested
 A check that passes while the property it names is violated is worse than no

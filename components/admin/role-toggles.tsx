@@ -13,7 +13,7 @@ export function RoleToggles({ userId, current }: { userId: string; current: stri
   const [pending, startTransition] = React.useTransition();
 
   return (
-    <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
+    <div className="rounded-card border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
       <div className="flex flex-wrap gap-2">
         {ROLES.map((r) => {
           const has = current.includes(r);

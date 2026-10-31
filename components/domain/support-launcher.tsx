@@ -40,7 +40,7 @@ export function SupportLauncher() {
         >
           <div className="h-14 shrink-0 flex items-center justify-between px-4 border-b border-line">
             <Dialog.Title className="text-[15px] font-semibold text-ink">How can we help?</Dialog.Title>
-            <Dialog.Close className="grid place-items-center size-8 rounded-[6px] text-ink-3 hover:bg-sunken" aria-label="Close">
+            <Dialog.Close className="grid place-items-center size-8 rounded-control text-ink-3 hover:bg-sunken" aria-label="Close">
               <X className="size-4" aria-hidden />
             </Dialog.Close>
           </div>
@@ -53,10 +53,10 @@ export function SupportLauncher() {
                 key={o.title}
                 href={o.href}
                 onClick={() => setOpen(false)}
-                className="flex items-start gap-3 p-3 rounded-[10px] border border-line bg-surface
+                className="flex items-start gap-3 p-3 rounded-card border border-line bg-surface
                            hover:border-line-2 hover:bg-sunken transition-colors"
               >
-                <span className="grid place-items-center size-8 rounded-[8px] bg-accent-soft text-accent shrink-0">
+                <span className="grid place-items-center size-8 rounded-control bg-accent-soft text-accent shrink-0">
                   <o.icon className="size-4" aria-hidden />
                 </span>
                 <span className="min-w-0">

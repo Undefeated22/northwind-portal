@@ -220,7 +220,7 @@ const SUNDAY_OPEN = 3 * 1440 + 21 * 60;
  * ponytail: no holiday calendar and no per-symbol equity/futures hours. Swap in
  * the venue calendar when real sessions matter.
  */
-function clampToOpenMinute(assetClass: AssetClass, minute: number): number {
+export function clampToOpenMinute(assetClass: AssetClass, minute: number): number {
   if (assetClass === "crypto") return minute;
   const weekMinute = ((minute % WEEK_MINUTES) + WEEK_MINUTES) % WEEK_MINUTES;
   if (weekMinute >= FRIDAY_CLOSE && weekMinute < SUNDAY_OPEN) return minute - (weekMinute - FRIDAY_CLOSE);

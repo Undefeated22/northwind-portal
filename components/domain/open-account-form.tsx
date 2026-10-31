@@ -22,9 +22,9 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
 
   return (
     <form action={action} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start" noValidate>
-      <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5 flex flex-col gap-5">
+      <div className="rounded-card border border-line bg-surface shadow-e1 p-5 flex flex-col gap-5">
         {state.error && (
-          <div className="flex items-start gap-2.5 rounded-[8px] bg-neg-soft px-3 py-2.5" role="alert">
+          <div className="flex items-start gap-2.5 rounded-control bg-neg-soft px-3 py-2.5" role="alert">
             <AlertCircle className="size-4 text-neg shrink-0 mt-0.5" aria-hidden />
             <p className="text-[13px] text-ink-2">{state.error}</p>
           </div>
@@ -35,12 +35,12 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
           <div className="grid gap-2.5 sm:grid-cols-2">
             {([
               { v: "LIVE" as const, icon: ShieldCheck, title: "Live account", body: "Real funds, real execution.", locked: !verified },
-              { v: "DEMO" as const, icon: FlaskConical, title: "Demo account", body: "10,000 in simulated funds.", locked: false },
+              { v: "DEMO" as const, icon: FlaskConical, title: "Demo account", body: "10,000 in virtual funds.", locked: false },
             ]).map((o) => (
               <label
                 key={o.v}
                 className={cn(
-                  "flex items-start gap-3 rounded-[8px] border p-3.5 cursor-pointer transition-colors",
+                  "flex items-start gap-3 rounded-control border p-3.5 cursor-pointer transition-colors",
                   kind === o.v ? "border-accent bg-accent-soft/40" : "border-line hover:border-line-2",
                   o.locked && "opacity-55 cursor-not-allowed",
                 )}
@@ -96,7 +96,7 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
 
         {/* Leverage is a risk decision, so raising it says what it costs. */}
         {highLeverage && (
-          <div className="flex gap-2.5 rounded-[8px] bg-warn-soft px-3 py-2.5">
+          <div className="flex gap-2.5 rounded-control bg-warn-soft px-3 py-2.5">
             <TriangleAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
             <p className="text-[12.5px] text-ink-2 leading-relaxed">
               At 1:{leverage} a move of {(100 / leverage).toFixed(2)}% against you wipes out the margin backing a
@@ -113,15 +113,15 @@ export function OpenAccountForm({ verified, defaultDemo }: { verified: boolean; 
         </div>
       </div>
 
-      <aside className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
+      <aside className="rounded-card border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-[13.5px] font-semibold text-ink">What happens next</h2>
-          <Badge tone="demo">Simulated</Badge>
+          
         </div>
         <ol className="flex flex-col gap-2.5">
           {[
             ["Account created", "Immediately, with its own number."],
-            [kind === "DEMO" ? "Simulated funds credited" : "Fund the account", kind === "DEMO" ? "10,000 in practice capital." : "Deposit from the funding page."],
+            [kind === "DEMO" ? "Virtual funds credited" : "Fund the account", kind === "DEMO" ? "10,000 in practice capital." : "Deposit from the funding page."],
             ["Start trading", "The terminal picks it up straight away."],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">

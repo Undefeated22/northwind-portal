@@ -21,7 +21,7 @@ export function TabNav({ items, className }: { items: { label: string; href: str
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative px-3 h-9 flex items-center text-[13.5px] whitespace-nowrap rounded-t-[6px]",
+              "relative px-3 h-9 flex items-center text-[13.5px] whitespace-nowrap rounded-t-control",
               "transition-colors duration-[120ms]",
               active ? "text-ink font-medium" : "text-ink-3 hover:text-ink-2 hover:bg-sunken",
             )}

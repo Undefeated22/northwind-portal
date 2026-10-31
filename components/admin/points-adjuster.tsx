@@ -13,17 +13,17 @@ export function PointsAdjuster({ userId }: { userId: string }) {
   const [pending, startTransition] = React.useTransition();
 
   return (
-    <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
+    <div className="rounded-card border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2.5">
       <div className="flex gap-2">
         <input
           type="number" value={delta} onChange={(e) => setDelta(e.target.value)}
           placeholder="e.g. 500 or -250" aria-label="Points adjustment"
-          className="h-[var(--control-h)] px-3 rounded-[6px] border border-line-2 bg-surface text-[13px] font-[family-name:var(--font-mono)] text-ink outline-none focus:border-accent w-[160px]"
+          className="h-[var(--control-h)] px-3 rounded-control border border-line-2 bg-surface text-[13px] font-[family-name:var(--font-mono)] text-ink outline-none focus:border-accent w-[160px]"
         />
         <input
           type="text" value={note} onChange={(e) => setNote(e.target.value)}
           placeholder="Reason — the client sees this" aria-label="Reason"
-          className="flex-1 h-[var(--control-h)] px-3 rounded-[6px] border border-line-2 bg-surface text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
+          className="flex-1 h-[var(--control-h)] px-3 rounded-control border border-line-2 bg-surface text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
         />
       </div>
       <div className="flex items-center gap-2">

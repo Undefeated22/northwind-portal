@@ -21,7 +21,7 @@ export default function AccountsPage() {
       <Hero
         eyebrow="Accounts"
         title="Open a demo now, a live account when you're ready"
-        lede="A demo funds instantly with simulated capital and behaves identically to a live account. A live account needs verification first — that is a regulatory requirement, not a growth tactic."
+        lede="A demo account funds instantly with virtual capital and behaves identically to a live account. A live account needs verification first — that is a regulatory requirement, not a growth tactic."
         actions={<CtaLink href="/register">Get started</CtaLink>}
       />
 
@@ -31,7 +31,7 @@ export default function AccountsPage() {
             title="Demo account"
             body={
               <ul className="flex flex-col gap-1.5">
-                {["10,000 in simulated funds", "Instant — no verification needed", "Every instrument and tool", "Resets on request"].map((f) => (
+                {["10,000 in virtual funds", "Instant — no verification needed", "Every instrument and tool", "Resets on request"].map((f) => (
                   <li key={f} className="flex items-center gap-2"><Check className="size-4 text-pos shrink-0" aria-hidden />{f}</li>
                 ))}
               </ul>
@@ -74,7 +74,7 @@ export default function AccountsPage() {
             Accounts open at 1:200. Anything above that requires a completed suitability assessment, because
             higher leverage is a risk decision rather than a feature upgrade.
           </p>
-          <div className="flex gap-3 rounded-[10px] bg-warn-soft px-4 py-3">
+          <div className="flex gap-3 rounded-card bg-warn-soft px-4 py-3">
             <TriangleAlert className="size-5 text-warn shrink-0 mt-0.5" aria-hidden />
             <p className="text-[13.5px] text-ink-2 leading-relaxed">
               At 1:200 a move of 0.50% against a fully-margined position wipes out the margin behind it. At

@@ -51,7 +51,7 @@ export function JoinCompetitionButton({
           value={accountId}
           onChange={(e) => setAccountId(e.target.value)}
           aria-label="Account to enter with"
-          className="h-9 px-2.5 rounded-[6px] border border-line-2 bg-surface text-[13px] text-ink outline-none focus:border-accent"
+          className="h-9 px-2.5 rounded-control border border-line-2 bg-surface text-[13px] text-ink outline-none focus:border-accent"
         >
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.nickname} · #{a.number}</option>)}
         </select>

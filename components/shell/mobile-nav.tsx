@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { MoreHorizontal, X } from "lucide-react";
 import { MOBILE_TABS, NAV, UTILITY, isActive } from "@/lib/nav";
-import { BrandMark } from "./brand-mark";
+import { BrandTile } from "./brand-mark";
 import { BRAND } from "@/config/brand";
 import { cn } from "@/lib/cn";
 
@@ -31,11 +31,15 @@ export function MobileTabBar({ onOpenMore }: { onOpenMore: () => void }) {
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center justify-center gap-1 h-14 text-[10.5px] font-medium transition-colors",
-              active ? "text-accent" : "text-ink-3",
+              "relative flex flex-col items-center justify-center gap-1 h-14 text-[10.5px] transition-colors",
+              active ? "text-accent font-semibold" : "text-ink-3 font-medium",
             )}
           >
-            <tab.icon className="size-[19px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+            {/* the active tab carries a top bar and weight, not colour alone */}
+            {active && <span className="absolute top-0 inset-x-5 h-[2px] rounded-b-full bg-accent" aria-hidden />}
+            <span className="grid place-items-center h-6">
+              <tab.icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.8} aria-hidden />
+            </span>
             {tab.label}
           </Link>
         );
@@ -45,7 +49,9 @@ export function MobileTabBar({ onOpenMore }: { onOpenMore: () => void }) {
         onClick={onOpenMore}
         className="flex flex-col items-center justify-center gap-1 h-14 text-[10.5px] font-medium text-ink-3"
       >
-        <MoreHorizontal className="size-[19px]" strokeWidth={1.8} aria-hidden />
+        <span className="grid place-items-center h-6">
+          <MoreHorizontal className="size-[18px]" strokeWidth={1.8} aria-hidden />
+        </span>
         More
       </button>
     </nav>
@@ -65,10 +71,10 @@ export function MobileNavSheet({ open, onOpenChange }: { open: boolean; onOpenCh
         >
           <div className="h-14 shrink-0 flex items-center justify-between px-4 border-b border-line">
             <Dialog.Title className="flex items-center gap-2.5">
-              <BrandMark className="size-[22px] text-accent" />
-              <span className="text-[14px] font-semibold font-[family-name:var(--font-display)]">{BRAND.short}</span>
+              <BrandTile size="sm" />
+              <span className="text-[14px] font-semibold tracking-[-0.01em] font-[family-name:var(--font-display)]">{BRAND.short}</span>
             </Dialog.Title>
-            <Dialog.Close className="grid place-items-center size-8 rounded-[6px] text-ink-3 hover:bg-sunken" aria-label="Close">
+            <Dialog.Close className="grid place-items-center size-8 rounded-control text-ink-3 hover:bg-sunken" aria-label="Close">
               <X className="size-4" aria-hidden />
             </Dialog.Close>
           </div>
@@ -87,7 +93,7 @@ export function MobileNavSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                         onClick={() => onOpenChange(false)}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 h-9 px-2.5 rounded-[6px] text-[13.5px]",
+                          "flex items-center gap-2.5 h-9 px-2.5 rounded-control text-[13.5px]",
                           active ? "bg-accent-soft text-accent font-medium" : "text-ink-2",
                         )}
                       >
@@ -112,7 +118,7 @@ export function MobileNavSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                       onClick={() => onOpenChange(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 h-9 px-2.5 rounded-[6px] text-[13.5px]",
+                        "flex items-center gap-2.5 h-9 px-2.5 rounded-control text-[13.5px]",
                         active ? "bg-accent-soft text-accent font-medium" : "text-ink-2",
                       )}
                     >

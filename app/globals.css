@@ -14,16 +14,18 @@
 /* ─────────────────────────────────────────────────────────────
    Helix tokens · light
    Neutrals are biased cool toward the accent hue, never pure grey.
+   The brand colour is blue, not green: pos/neg own green and red, and a
+   green brand would make every button read as a P&L figure.
    ───────────────────────────────────────────────────────────── */
 :root {
-  --canvas:      #F7F8FA;
+  --canvas:      #F5F7FA;
   --surface:     #FFFFFF;
   --raised:      #FFFFFF;
-  --sunken:      #EFF1F5;
+  --sunken:      #EEF1F5;
 
   --ink:         #0C1017;
   --ink-2:       #3A4353;
-  --ink-3:       #69738A;
+  --ink-3:       #626C82;
   --ink-4:       #98A1B3;
 
   --line:        #E1E5EC;
@@ -33,6 +35,25 @@
   --accent-fg:   #FFFFFF;
   --accent-soft: #EAF0FE;
   --accent-line: #B9CCFA;
+
+  /* Brand FILL, for surfaces that carry white text or icons (the logo tile).
+     Deliberately not redefined under .dark: the dark accent is light so it
+     reads as text on a dark page, and white on it would fail contrast. */
+  --brand:       #2F62E8;
+
+  /* The terminal palette. Trading surfaces drawn as a platform screen — the
+     marketing hero, the auth panel — are dark in BOTH themes, as the real
+     terminal is, so these are never redefined under .dark. */
+  --term-bg:     #0A0D13;
+  --term-panel:  #10141C;
+  --term-line:   #1E2430;
+  --term-ink:    #E8ECF3;
+  --term-ink-2:  #A3ACBD;
+  --term-ink-3:  #7D8699;
+  /* the dark-theme pos/neg steps, fixed — the light steps fall under 4.5:1 here */
+  --term-pos:    #2FCF9B;
+  --term-neg:    #FF6B70;
+  --term-demo:   #4FC7D8;
 
   --pos:         #008F63;
   --pos-soft:    #E4F5EE;
@@ -132,6 +153,16 @@
   --color-accent-fg:   var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
+  --color-brand:       var(--brand);
+  --color-term-bg:     var(--term-bg);
+  --color-term-panel:  var(--term-panel);
+  --color-term-line:   var(--term-line);
+  --color-term-ink:    var(--term-ink);
+  --color-term-ink-2:  var(--term-ink-2);
+  --color-term-ink-3:  var(--term-ink-3);
+  --color-term-pos:    var(--term-pos);
+  --color-term-neg:    var(--term-neg);
+  --color-term-demo:   var(--term-demo);
 
   --color-pos:         var(--pos);
   --color-pos-soft:    var(--pos-soft);
@@ -213,6 +244,41 @@
     color: var(--ink-3);
   }
   .hairline { box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* Marketing display type: large, tight and plain. No gradient, no caps. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+
+  /* Ticker strip: the track holds the list twice and slides by half. The
+     reduced-motion rule below stops it dead rather than skipping frames. */
+  .marquee { animation: marquee 60s linear infinite; }
+  .marquee:hover { animation-play-state: paused; }
+}
+
+/* Scroll reveal. Progressive enhancement only: without scroll-driven animation
+   support, or with reduced motion requested, `.reveal` does nothing and the
+   content is simply there — it is never hidden waiting for script. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

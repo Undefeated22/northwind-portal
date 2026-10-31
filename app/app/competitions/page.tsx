@@ -60,7 +60,7 @@ export default async function CompetitionsPage() {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader title="Competitions" description="Trading competitions, prizes and leaderboards." />
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+        <div className="rounded-card border border-line bg-surface shadow-e1">
           <EmptyState icon={Trophy} title="No competitions scheduled" description="New competitions are announced here and by notification." />
         </div>
       </div>
@@ -77,12 +77,12 @@ export default async function CompetitionsPage() {
         <>
           {/* Hero: status, countdown and prize pool — the three things anyone
               opening this page is actually asking. */}
-          <section className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <section className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <div className="flex flex-wrap items-start justify-between gap-6 p-5">
               <div className="flex flex-col gap-3 min-w-[260px]">
                 <div className="flex items-center gap-2">
                   <Badge tone={current.status === "LIVE" ? "positive" : "accent"}>{current.status.toLowerCase()}</Badge>
-                  <Badge tone="demo">Simulated</Badge>
+                  
                 </div>
                 <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-ink">{current.name}</h2>
                 <p className="text-[13px] text-ink-3">
@@ -130,7 +130,7 @@ export default async function CompetitionsPage() {
                   <div
                     key={p.tier}
                     className={cn(
-                      "rounded-[10px] border bg-surface shadow-e1 p-4 flex flex-col gap-1.5",
+                      "rounded-card border bg-surface shadow-e1 p-4 flex flex-col gap-1.5",
                       p.tier === 1 ? "border-accent-line bg-accent-soft/30" : "border-line",
                     )}
                   >
@@ -145,8 +145,8 @@ export default async function CompetitionsPage() {
             </Section>
           )}
 
-          <Section title="Leaderboard" description="Standings as at the last scoring run. No scheduled scoring job runs in this prototype.">
-            <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <Section title="Leaderboard" description="Standings as at the last scoring run.">
+            <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-[13px]">
                   <thead>
@@ -208,7 +208,7 @@ export default async function CompetitionsPage() {
         <Section title="Past competitions">
           <ul className="flex flex-col gap-2">
             {past.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-[10px] border border-line bg-surface shadow-e1 px-4 py-3">
+              <li key={c.id} className="flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface shadow-e1 px-4 py-3">
                 <div className="min-w-[200px] flex-1">
                   <p className="text-[14px] font-medium text-ink">{c.name}</p>
                   <p className="text-[11.5px] text-ink-3">
@@ -225,10 +225,10 @@ export default async function CompetitionsPage() {
         </Section>
       )}
 
-      <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
+      <div className="flex gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-e1">
         <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
         <p className="text-[12.5px] text-ink-2 leading-relaxed">
-          Simulated competition. No prize is actually awarded and standings are generated data. Entering a real
+          No prize is awarded and standings are illustrative. Entering a real
           competition would put your own capital at risk.
         </p>
       </div>

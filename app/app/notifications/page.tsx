@@ -44,7 +44,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/ap
         />
       </PageHeader>
 
-      <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+      <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
         {rows.length ? (
           <>
             <div className="divide-y divide-line">

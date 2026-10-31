@@ -21,7 +21,7 @@ export function MenuContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-[220px] rounded-[10px] border border-line bg-raised p-1 shadow-e3",
+          "z-50 min-w-[220px] rounded-card border border-line bg-raised p-1 shadow-e3",
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className,
@@ -40,7 +40,7 @@ export function MenuItem({
     <DropdownMenu.Item
       onSelect={onSelect}
       className={cn(
-        "flex items-center gap-2.5 h-8 px-2 rounded-[6px] text-[13.5px] cursor-pointer outline-none select-none",
+        "flex items-center gap-2.5 h-8 px-2 rounded-control text-[13.5px] cursor-pointer outline-none select-none",
         "[&_svg]:size-4 [&_svg]:text-ink-3",
         tone === "danger"
           ? "text-neg data-[highlighted]:bg-neg-soft [&_svg]:text-neg"

@@ -83,7 +83,7 @@ export async function Dashboard() {
   return (
     <div className="flex flex-col gap-7">
       <PageHeader
-        title={`Good afternoon, ${user.name.split(" ")[0]}`}
+        title={`Welcome back, ${user.name.split(" ")[0]}`}
         description={
           hasAccounts
             ? `${totals.accountCount} ${totals.accountCount === 1 ? "account" : "accounts"} · ${totals.openPositions} open ${totals.openPositions === 1 ? "position" : "positions"}`
@@ -107,7 +107,7 @@ export async function Dashboard() {
           <p className="col-span-full flex items-center gap-2 text-[12px] text-ink-3 -mb-1">
             <Badge tone="demo">Demo excluded</Badge>
             These figures cover your live account{totals.accountCount === 1 ? "" : "s"} only.{" "}
-            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} simulated funds shown on its own card below.
+            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} virtual funds shown on its own card below.
           </p>
         )}
         <StatTile label="Total equity" value={money(totals.equityMinor, totals.currency)} unit={totals.currency ?? ""} delta={dayPnl} deltaKind="money" caption="floating" emphasis />
@@ -141,7 +141,7 @@ export async function Dashboard() {
                 {accounts.map((a) => <AccountCard key={a.id} account={a} />)}
               </div>
             ) : (
-              <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+              <div className="bg-surface border border-line rounded-card shadow-e1">
                 <EmptyState
                   icon={Briefcase}
                   title="Your trading workspace is ready"
@@ -166,7 +166,7 @@ export async function Dashboard() {
           )}
 
           {totals.openPositions > 0 && totals.exposureByClass.length > 0 && (
-            <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+            <div className="bg-surface border border-line rounded-card shadow-e1">
               <div className="px-4 py-3 border-b border-line">
                 <h2 className="text-[14px] font-semibold text-ink">Exposure by asset class</h2>
                 <p className="text-[12.5px] text-ink-3 mt-0.5">Share of used margin</p>
@@ -183,7 +183,7 @@ export async function Dashboard() {
             </div>
           )}
 
-          <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+          <div className="bg-surface border border-line rounded-card shadow-e1">
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
               <h2 className="text-[14px] font-semibold text-ink">Recent activity</h2>
               <Link href="/app/reports/transactions" className="text-[12.5px] text-accent hover:underline underline-offset-4">
@@ -196,7 +196,7 @@ export async function Dashboard() {
                   const Icon = ACTIVITY_ICON[t.kind] ?? Receipt;
                   return (
                     <li key={t.id} className="flex items-start gap-3 px-4 py-2.5">
-                      <span className="grid place-items-center size-7 rounded-[7px] bg-sunken text-ink-3 shrink-0 mt-0.5">
+                      <span className="grid place-items-center size-7 rounded-control bg-sunken text-ink-3 shrink-0 mt-0.5">
                         <Icon className="size-3.5" aria-hidden />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -217,7 +217,7 @@ export async function Dashboard() {
                   const Icon = ACTIVITY_ICON[n.channel] ?? Receipt;
                   return (
                     <li key={n.id} className="flex items-start gap-3 px-4 py-2.5">
-                      <span className="grid place-items-center size-7 rounded-[7px] bg-sunken text-ink-3 shrink-0 mt-0.5">
+                      <span className="grid place-items-center size-7 rounded-control bg-sunken text-ink-3 shrink-0 mt-0.5">
                         <Icon className="size-3.5" aria-hidden />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -244,9 +244,9 @@ export async function Dashboard() {
             return (
               <Link
                 href="/app/competitions"
-                className="group relative overflow-hidden rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex items-start gap-3 hover:border-accent-line transition-colors"
+                className="group relative overflow-hidden rounded-card border border-line bg-surface shadow-e1 p-4 flex items-start gap-3 hover:border-accent-line transition-colors"
               >
-                <span className="grid place-items-center size-9 rounded-[9px] bg-accent-soft text-accent shrink-0">
+                <span className="grid place-items-center size-9 rounded-control bg-accent-soft text-accent shrink-0">
                   <Trophy className="size-4.5" aria-hidden />
                 </span>
                 <span className="min-w-0">
@@ -255,7 +255,7 @@ export async function Dashboard() {
                     <Badge tone={ended ? "neutral" : "accent"}>{ended ? "Ended" : "Live"}</Badge>
                   </span>
                   <span className="block text-[12.5px] text-ink-3 mt-0.5">
-                    Simulated prize pool ·{" "}
+                    Prize pool ·{" "}
                     {ended
                       ? `ended ${formatDate(competition.endsAt)}`
                       : `ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`}.

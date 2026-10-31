@@ -15,7 +15,7 @@ export function PageHeader({
     <header className={cn("flex flex-col gap-4", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink leading-tight">{title}</h1>
+          <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-ink leading-tight">{title}</h1>
           {description && <p className="text-[13.5px] text-ink-3 mt-1 max-w-[70ch]">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}

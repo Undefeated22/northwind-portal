@@ -11,3 +11,24 @@ export function BrandMark({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/**
+ * The mark on its brand tile — the lockup used everywhere the logo appears.
+ * The tile is the theme-fixed brand fill, so the white mark keeps its contrast
+ * in dark mode too.
+ */
+export function BrandTile({ size = "md", className }: { size?: "sm" | "md" | "lg"; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "grid shrink-0 place-items-center rounded-control bg-brand text-white",
+        size === "sm" && "size-7 [&_svg]:size-4",
+        size === "md" && "size-8 [&_svg]:size-[18px]",
+        size === "lg" && "size-10 [&_svg]:size-6",
+        className,
+      )}
+    >
+      <BrandMark />
+    </span>
+  );
+}

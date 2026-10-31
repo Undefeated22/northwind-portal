@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { liveMarks, MARKABLE_SELECT } from "@/lib/trading/live-marks";
+import { markKey } from "@/lib/trading/mark";
 import { readSession, type ActiveSession } from "./session";
 
 /**
@@ -207,17 +209,27 @@ export const getPortfolio = cache(async () => {
         // The asset class comes along so exposure can be derived rather than
         // fixtured. It costs one join on data already being read.
         select: {
+          ...MARKABLE_SELECT,
           unrealisedPnlMinor: true, marginMinor: true,
-          instrument: { select: { assetClass: true } },
+          instrument: { select: { ...MARKABLE_SELECT.instrument.select, assetClass: true } },
         },
       },
     },
   });
 
+  // Floating P&L is marked to the LIVE quote. The stored column is only the
+  // mark at the last fill; it is the fallback for a symbol whose venue did not
+  // answer this request, never the primary source.
+  const marks = await liveMarks(
+    accounts.flatMap((a) => a.positions.map((p) => ({ ...p, accountScale: a.scale }))),
+  );
+  const markOf = (p: { id: string; netVolumeMinor: bigint; unrealisedPnlMinor: bigint }) =>
+    marks.get(markKey(p.id, p.netVolumeMinor)) ?? p.unrealisedPnlMinor;
+
   const rows = accounts.map((a) => {
     // Balance is the SUM of the entries. The cached column is never trusted here.
     const balanceMinor = a.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
-    const floatingMinor = a.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
+    const floatingMinor = a.positions.reduce((n, p) => n + markOf(p), 0n);
     const usedMarginMinor = a.positions.reduce((n, p) => n + p.marginMinor, 0n);
     const equityMinor = balanceMinor + floatingMinor;
     const realisedMinor = a.ledgerEntries

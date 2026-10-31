@@ -32,7 +32,7 @@ export function TicketThread({ ticket: t, canReply }: { ticket: T; canReply: boo
     });
 
   return (
-    <article className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+    <article className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
         <div className="min-w-[220px] flex-1">
           <p className="text-[14px] font-medium text-ink">{t.subject}</p>
@@ -47,7 +47,7 @@ export function TicketThread({ ticket: t, canReply }: { ticket: T; canReply: boo
       <ol className="p-4 flex flex-col gap-2.5 max-h-[280px] overflow-y-auto">
         {t.messages.map((m) => (
           <li key={m.id} className={cn(
-            "rounded-[8px] px-3.5 py-2.5 max-w-[85%]",
+            "rounded-control px-3.5 py-2.5 max-w-[85%]",
             m.isStaff ? "bg-accent-soft ml-auto" : "bg-sunken border border-line",
           )}>
             <p className="text-[11px] text-ink-3 mb-1">
@@ -66,7 +66,7 @@ export function TicketThread({ ticket: t, canReply }: { ticket: T; canReply: boo
             rows={2}
             placeholder="Reply to the client…"
             aria-label={`Reply to ${t.reference}`}
-            className="w-full rounded-[6px] border border-line-2 bg-surface px-3 py-2 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
+            className="w-full rounded-control border border-line-2 bg-surface px-3 py-2 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
           />
           <div className="flex items-center gap-2">
             <Button variant="primary" size="md" disabled={pending || !body.trim()} onClick={() => send(false)}>

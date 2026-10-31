@@ -35,7 +35,7 @@ export async function AccountsList() {
           <p className="col-span-full flex items-center gap-2 text-[12px] text-ink-3 -mb-1">
             <Badge tone="demo">Demo excluded</Badge>
             These figures cover your live account{totals.accountCount === 1 ? "" : "s"} only.{" "}
-            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} simulated funds, shown on its own card below.
+            {totals.demoCount} demo account{totals.demoCount === 1 ? "" : "s"} {totals.demoCount === 1 ? "holds" : "hold"} virtual funds, shown on its own card below.
           </p>
         )}
             <StatTile label="Open positions" value={String(totals.openPositions)} caption={`across ${totals.accountCount} accounts`} />
@@ -47,7 +47,7 @@ export async function AccountsList() {
           </div>
         </>
       ) : (
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+        <div className="bg-surface border border-line rounded-card shadow-e1">
           <EmptyState
             icon={Briefcase}
             title="Your trading workspace is ready"

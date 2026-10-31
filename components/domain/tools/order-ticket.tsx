@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { TrendingUp, TrendingDown, Check, AlertCircle } from "lucide-react";
 import { submitOrder, type OrderResult } from "@/lib/trading/actions";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 
 /**
@@ -252,7 +251,7 @@ export function OrderTicket({
 
       {result && (
         <p className={cn(
-          "flex items-start gap-1.5 text-[12px] rounded-[6px] px-2 py-1.5",
+          "flex items-start gap-1.5 text-[12px] rounded-control px-2 py-1.5",
           result.ok ? "bg-pos-soft text-pos" : "bg-neg-soft text-neg",
         )}>
           {result.ok
@@ -263,10 +262,8 @@ export function OrderTicket({
       )}
 
       <p className="text-[11px] text-ink-3 leading-snug">
-        <Badge tone="demo" className="mr-1.5">Simulated</Badge>
-        Orders fill against the mock broker at the current quote and move real rows in this
-        database. Nothing reaches a venue. Pending orders are recorded but not triggered —
-        nothing here watches the tape.
+        Market orders fill at the current quote and are not routed to an external venue. Pending
+        orders are recorded as working and are not triggered automatically.
       </p>
     </div>
   );

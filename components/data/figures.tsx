@@ -69,15 +69,18 @@ export function StatTile({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 p-4 rounded-[10px] border bg-surface shadow-e1",
+        "@container flex flex-col gap-1.5 p-4 rounded-card border bg-surface shadow-e1",
         emphasis ? "border-accent-line bg-accent-soft/40" : "border-line",
       )}
     >
       <p className="label">{label}</p>
       <div className="flex items-end justify-between gap-3">
-        <p className="text-[24px] leading-none font-semibold tracking-[-0.02em] font-[family-name:var(--font-mono)] tabular-nums text-ink">
-          {value}
-          {unit && <span className="text-[13px] font-normal text-ink-3 ml-1">{unit}</span>}
+        {/* Scales with the TILE, not the viewport: the same tile is 150px wide in a
+            six-up desktop row and in a two-up phone grid, and a six-figure balance
+            has to fit both. The unit wraps rather than clipping. */}
+        <p className="min-w-0 flex flex-wrap items-baseline gap-x-1 text-[clamp(17px,14cqi,24px)] leading-none font-semibold tracking-[-0.02em] font-[family-name:var(--font-mono)] tabular-nums text-ink">
+          <span>{value}</span>
+          {unit && <span className="text-[12px] font-normal tracking-normal text-ink-3">{unit}</span>}
         </p>
         {sparkline && <div className="shrink-0 pb-0.5">{sparkline}</div>}
       </div>

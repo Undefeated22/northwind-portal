@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { marksForAccounts } from "@/lib/trading/live-marks";
+import { floatingFromMarks } from "@/lib/trading/mark";
 import { requireFundingEligible, GateError } from "@/lib/auth/dal";
 import { formatAccount } from "./withdrawal";
 import { checkTransfer, transferLegs, freeMarginMinor } from "./transfer";
@@ -49,6 +51,9 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
 
+  // Marked before the transaction; applied inside it (see floatingFromMarks).
+  const marks = await marksForAccounts([fromAccountId]);
+
   try {
     const reference = await db.$transaction(async (tx) => {
       // Both accounts are re-fetched under the caller's ownership inside the
@@ -59,7 +64,7 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
         select: {
           id: true, number: true, nickname: true, currency: true, scale: true, kind: true,
           ledgerEntries: { select: { amountMinor: true } },
-          positions: { where: { closedAt: null }, select: { marginMinor: true, unrealisedPnlMinor: true } },
+          positions: { where: { closedAt: null }, select: { id: true, netVolumeMinor: true, marginMinor: true } },
         },
       });
       const from = accounts.find((a) => a.id === fromAccountId);
@@ -69,7 +74,9 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
       // Read inside the transaction, from the ledger, so a concurrent movement
       // cannot race the check.
       const balance = from.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
-      const floating = from.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
+      // Live, and refused when unpriced — see the withdrawal path.
+      const floating = floatingFromMarks(from.positions, marks);
+      if (floating === null) throw new Error("MARKS:Live prices for your open positions are unavailable right now, so free margin cannot be confirmed. Nothing was changed — try again in a moment.");
       const usedMargin = from.positions.reduce((n, p) => n + p.marginMinor, 0n);
       const freeMargin = freeMarginMinor(balance, floating, usedMargin);
 
@@ -164,6 +171,7 @@ export async function submitTransfer(raw: unknown): Promise<TransferResult> {
     const m = e instanceof Error ? e.message : "";
     if (m === "NO_ACCOUNT") return { ok: false, error: "One of those accounts is not yours." };
     if (m.startsWith("FUNDS:")) return { ok: false, error: m.slice(6) };
+    if (m.startsWith("MARKS:")) return { ok: false, error: m.slice(6) };
     if (m.startsWith("CURRENCY:")) return { ok: false, error: m.slice(9) };
     if (m.startsWith("DEMO:")) return { ok: false, error: m.slice(5) };
     return { ok: false, error: "The transfer could not be completed. Nothing was moved." };

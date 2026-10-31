@@ -46,12 +46,12 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
           type="search" name="q" defaultValue={q}
           placeholder="Filter by action, entity type or id"
           aria-label="Filter the audit log"
-          className="h-[var(--control-h)] px-3 rounded-[6px] border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent w-full max-w-[380px]"
+          className="h-[var(--control-h)] px-3 rounded-control border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent w-full max-w-[380px]"
         />
       </form>
 
       {rows.length ? (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
               <thead>
@@ -89,7 +89,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
           </div>
         </div>
       ) : (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+        <div className="rounded-card border border-line bg-surface shadow-e1">
           <EmptyState
             variant={q ? "filtered" : "empty"}
             icon={ScrollText}

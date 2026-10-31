@@ -101,7 +101,7 @@ export function ChartStudies({
       </div>
 
       {open && (
-        <div className="flex flex-wrap items-end gap-1.5 rounded-[6px] border border-line bg-surface p-2">
+        <div className="flex flex-wrap items-end gap-1.5 rounded-control border border-line bg-surface p-2">
           <label className="flex flex-col gap-0.5">
             <span className="label !text-[9px]">Type</span>
             <select value={kind} onChange={(e) => setKind(e.currentTarget.value as never)} className={field}>

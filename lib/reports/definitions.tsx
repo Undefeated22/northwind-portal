@@ -75,8 +75,11 @@ export type OrderRow = {
   status: string;
   requestedVolumeMinor: bigint;
   filledVolumeMinor: bigint;
-  limitPriceMinor: bigint | null;
+  /** The fill price for a filled order; the trigger level for a resting one. */
+  priceMinor: bigint | null;
   priceScale: number;
+  origin: string;
+  statusReason: string | null;
   placedAt: Date;
   closedAt: Date | null;
   accountNumber: string;
@@ -109,8 +112,16 @@ export const orderColumns: ColumnDef<OrderRow>[] = [
     hint: "Lots. Only positions held two minutes or more count toward volume rebates." },
   { key: "filled", header: "Filled", type: { kind: "number", decimals: 2 },
     get: (r) => Number(r.filledVolumeMinor) / 100, defaultVisible: false },
-  { key: "price", header: "Price", type: { kind: "number", decimals: 5 },
-    get: (r) => (r.limitPriceMinor === null ? null : Number(r.limitPriceMinor) / 10 ** r.priceScale) },
+  { key: "price", header: "Price", type: { kind: "money" },
+    get: (r) => (r.priceMinor === null ? null : { minor: r.priceMinor, currency: "USD", scale: r.priceScale }),
+    hint: "The fill price once filled; the limit or stop level while working." },
+  { key: "origin", header: "Origin", type: { kind: "enum", options: [
+      { value: "CLIENT", label: "You", tone: "neutral" },
+      { value: "STOP_LOSS", label: "Stop loss", tone: "negative" },
+      { value: "TAKE_PROFIT", label: "Take profit", tone: "positive" },
+      { value: "STOP_OUT", label: "Stop-out", tone: "warning" },
+    ] }, get: (r) => r.origin, filterable: true, mobileRole: "meta" },
+  { key: "reason", header: "Reason", type: { kind: "text" }, get: (r) => r.statusReason, defaultVisible: false },
   { key: "account", header: "Account", type: { kind: "id" }, get: (r) => r.accountNumber, defaultVisible: false },
   { key: "placedAt", header: "Placed", type: { kind: "timestamp" }, get: (r) => r.placedAt, sortable: true, mobileRole: "meta" },
   { key: "closedAt", header: "Closed", type: { kind: "timestamp" }, get: (r) => r.closedAt, sortable: true, defaultVisible: false },
@@ -125,6 +136,8 @@ export type PositionRow = {
   priceScale: number;
   unrealisedPnlMinor: bigint;
   marginMinor: bigint;
+  stopLossMinor: bigint | null;
+  takeProfitMinor: bigint | null;
   openedAt: Date;
   accountNumber: string;
 };
@@ -138,8 +151,15 @@ export const positionColumns: ColumnDef<PositionRow>[] = [
     ] }, get: (r) => (r.netVolumeMinor >= 0n ? "LONG" : "SHORT"), mobileRole: "subtitle" },
   { key: "volume", header: "Net volume", type: { kind: "number", decimals: 2 },
     get: (r) => Math.abs(Number(r.netVolumeMinor)) / 100, sortable: true, mobileRole: "meta" },
-  { key: "avgPrice", header: "Avg price", type: { kind: "number", decimals: 5 },
-    get: (r) => Number(r.averagePriceMinor) / 10 ** r.priceScale, mobileRole: "meta" },
+  // A price is an amount in the quote currency at the INSTRUMENT's own scale —
+  // 5 places for EURUSD, 2 for BTCUSD, 8 for SHIBUSD. A fixed column precision
+  // printed every coin like a currency pair.
+  { key: "avgPrice", header: "Avg price", type: { kind: "money" },
+    get: (r) => ({ minor: r.averagePriceMinor, currency: "USD", scale: r.priceScale }), mobileRole: "meta" },
+  { key: "sl", header: "Stop loss", type: { kind: "money" },
+    get: (r) => (r.stopLossMinor === null ? null : { minor: r.stopLossMinor, currency: "USD", scale: r.priceScale }) },
+  { key: "tp", header: "Take profit", type: { kind: "money" },
+    get: (r) => (r.takeProfitMinor === null ? null : { minor: r.takeProfitMinor, currency: "USD", scale: r.priceScale }) },
   { key: "pnl", header: "Unrealised P&L", type: { kind: "signedMoney" },
     get: (r) => usd(r.unrealisedPnlMinor), sortable: true, mobileRole: "value" },
   { key: "margin", header: "Margin", type: { kind: "money" }, get: (r) => usd(r.marginMinor), sortable: true, mobileRole: "meta" },

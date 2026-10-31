@@ -60,7 +60,7 @@ export function DiscoverFilters({ sort, risk, search }: { sort: string; risk: st
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search strategies"
             aria-label="Search strategies"
-            className="w-full h-[var(--control-h)] pr-3 rounded-[6px] border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent transition-colors"
+            className="w-full h-[var(--control-h)] pr-3 rounded-control border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent transition-colors"
             style={{ paddingLeft: "2.1rem" }}
           />
         </div>
@@ -70,7 +70,7 @@ export function DiscoverFilters({ sort, risk, search }: { sort: string; risk: st
           <select
             value={sort}
             onChange={(e) => push({ sort: e.target.value })}
-            className="h-[var(--control-h)] pl-2 pr-7 rounded-[6px] border border-line bg-surface text-[13px] text-ink-2 outline-none focus:border-accent"
+            className="h-[var(--control-h)] pl-2 pr-7 rounded-control border border-line bg-surface text-[13px] text-ink-2 outline-none focus:border-accent"
           >
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
@@ -84,7 +84,7 @@ export function DiscoverFilters({ sort, risk, search }: { sort: string; risk: st
               onClick={() => push({ risk: v })}
               aria-pressed={risk === v}
               className={cn(
-                "h-[var(--control-h)] px-2.5 rounded-[6px] border text-[12.5px] transition-colors",
+                "h-[var(--control-h)] px-2.5 rounded-control border text-[12.5px] transition-colors",
                 risk === v ? "border-accent-line bg-accent-soft text-accent" : "border-line bg-surface text-ink-2 hover:border-line-2",
               )}
             >
@@ -95,7 +95,7 @@ export function DiscoverFilters({ sort, risk, search }: { sort: string; risk: st
       </div>
 
       {sort === "return" && (
-        <div className="flex gap-2 rounded-[8px] bg-warn-soft px-3 py-2">
+        <div className="flex gap-2 rounded-control bg-warn-soft px-3 py-2">
           <ShieldAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
           <p className="text-[12.5px] text-ink-2 leading-snug">
             Sorted by raw return, which ignores how much was risked to earn it. The strategy at the top

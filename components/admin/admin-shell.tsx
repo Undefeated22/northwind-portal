@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ADMIN_NAV } from "@/lib/admin/nav";
-import { BrandMark } from "@/components/shell/brand-mark";
+import { BrandTile } from "@/components/shell/brand-mark";
 import { Badge } from "@/components/ui/badge";
 import { AdminNavLink } from "./admin-nav-link";
 import type { StaffUser } from "@/lib/admin/dal";
@@ -19,7 +19,7 @@ export function AdminShell({ staff, children }: { staff: StaffUser; children: Re
   return (
     <div className="min-h-dvh flex flex-col bg-canvas">
       <header className="h-14 shrink-0 flex items-center gap-3 px-4 bg-ink text-canvas">
-        <BrandMark className="size-[22px] text-canvas" />
+        <BrandTile size="sm" />
         <span className="text-[14px] font-semibold font-[family-name:var(--font-display)]">Back office</span>
         <Badge tone="warning" className="!bg-warn/20 !text-warn">Staff</Badge>
 

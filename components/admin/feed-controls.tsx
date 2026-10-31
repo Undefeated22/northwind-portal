@@ -81,7 +81,7 @@ export function FeedControls({ initial, canWrite }: { initial: FeedForm; canWrit
 
       {/* Separated deliberately: these do not describe a display, they change
           the prices themselves. */}
-      <div className="rounded-[8px] border border-warn/40 bg-warn-soft p-3">
+      <div className="rounded-control border border-warn/40 bg-warn-soft p-3">
         <p className="flex items-center gap-2 text-[12.5px] font-semibold text-ink">
           <TriangleAlert className="size-4 text-warn" aria-hidden />
           Simulated price shaping

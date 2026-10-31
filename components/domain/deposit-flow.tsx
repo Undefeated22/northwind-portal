@@ -34,7 +34,7 @@ export function DepositFlow({ accounts }: { accounts: FundableAccount[] }) {
 
   if (!accounts.length) {
     return (
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+      <div className="bg-surface border border-line rounded-card shadow-e1">
         <EmptyState
           icon={Wallet}
           title="Open a live account first"
@@ -87,7 +87,7 @@ export function DepositFlow({ accounts }: { accounts: FundableAccount[] }) {
                 key={n.id}
                 type="button"
                 onClick={() => setNetwork(n)}
-                className="text-left rounded-[10px] border border-line bg-surface p-3.5 shadow-e1
+                className="text-left rounded-card border border-line bg-surface p-3.5 shadow-e1
                            hover:border-line-2 transition-colors outline-none flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -115,7 +115,7 @@ export function DepositFlow({ accounts }: { accounts: FundableAccount[] }) {
                 key={a.id}
                 type="button"
                 onClick={() => setAccountId(a.id)}
-                className="text-left rounded-[10px] border border-line bg-surface p-3.5 shadow-e1
+                className="text-left rounded-card border border-line bg-surface p-3.5 shadow-e1
                            hover:border-line-2 transition-colors outline-none"
               >
                 <span className="block text-[13.5px] font-semibold text-ink">{a.nickname}</span>
@@ -172,19 +172,19 @@ function DepositAddress({
 
   return (
     <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+      <div className="bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
           <div>
             <h2 className="text-[14px] font-semibold text-ink">Your {asset.id} deposit address</h2>
             <p className="text-[12.5px] text-ink-3 mt-0.5">{network.label} · credits {account.nickname} (#{account.number})</p>
           </div>
-          <Badge tone="demo">Simulated</Badge>
+          <Badge tone="warning">Deposits not enabled</Badge>
         </div>
 
         <div className="p-4 flex flex-col sm:flex-row gap-5">
           <div className="shrink-0 mx-auto sm:mx-0">
             <div
-              className="size-[150px] rounded-[8px] border border-line bg-white p-2.5 [&_svg]:size-full [&_path]:fill-[#0C1017]"
+              className="size-[150px] rounded-control border border-line bg-white p-2.5 [&_svg]:size-full [&_path]:fill-[#0C1017]"
               dangerouslySetInnerHTML={qr ? { __html: qr } : undefined}
               role="img"
               aria-label={`QR code for the ${asset.id} deposit address`}
@@ -195,7 +195,7 @@ function DepositAddress({
             <div>
               <p className="label mb-1.5">Address</p>
               <div className="flex items-stretch gap-1.5">
-                <code className="flex-1 min-w-0 break-all rounded-[6px] border border-line bg-sunken px-2.5 py-2
+                <code className="flex-1 min-w-0 break-all rounded-control border border-line bg-sunken px-2.5 py-2
                                  text-[12px] font-[family-name:var(--font-mono)] text-ink leading-relaxed">
                   {address}
                 </code>
@@ -216,7 +216,7 @@ function DepositAddress({
         </div>
 
         <div className="px-4 pb-4">
-          <div className="flex gap-2.5 rounded-[8px] bg-warn-soft px-3 py-2.5">
+          <div className="flex gap-2.5 rounded-control bg-warn-soft px-3 py-2.5">
             <TriangleAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
             <p className="text-[12.5px] text-ink-2 leading-relaxed">
               Send only <strong className="text-ink">{asset.id}</strong> on <strong className="text-ink">{network.label}</strong>.
@@ -231,7 +231,7 @@ function DepositAddress({
         </div>
       </div>
 
-      <aside className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-3">
+      <aside className="bg-surface border border-line rounded-card shadow-e1 p-4 flex flex-col gap-3">
         <h3 className="text-[13.5px] font-semibold text-ink">What happens next</h3>
         <ol className="flex flex-col gap-3">
           {[
@@ -250,10 +250,11 @@ function DepositAddress({
             </li>
           ))}
         </ol>
-        <div className="flex gap-2.5 rounded-[8px] bg-accent-soft px-3 py-2.5 mt-1">
-          <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
+        <div className="flex gap-2.5 rounded-control bg-warn-soft px-3 py-2.5 mt-1">
+          <Info className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
           <p className="text-[12px] text-ink-2 leading-relaxed">
-            This is a prototype. No blockchain is watched and no funds move — the address is a placeholder.
+            <strong className="text-ink">Do not send funds to this address.</strong> Deposits are not enabled: the
+            address is not monitored and anything sent to it cannot be recovered.
           </p>
         </div>
       </aside>

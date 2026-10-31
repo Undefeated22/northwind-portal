@@ -74,7 +74,7 @@ export function SupportChat() {
     state.messages.length > 0 && !state.messages[state.messages.length - 1].isStaff;
 
   return (
-    <div className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface p-3">
+    <div className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
       <div className="flex items-center gap-2">
         <span className="font-[family-name:var(--font-mono)] text-[11.5px] text-ink-3">{state.reference}</span>
         <Badge tone={state.closed ? "neutral" : "positive"}>{state.closed ? "Closed" : "Open"}</Badge>
@@ -92,7 +92,7 @@ export function SupportChat() {
           <div
             key={m.id}
             className={cn(
-              "rounded-[8px] px-3 py-2 max-w-[85%]",
+              "rounded-control px-3 py-2 max-w-[85%]",
               m.isStaff ? "bg-sunken self-start" : "bg-accent-soft self-end",
             )}
           >
@@ -115,7 +115,7 @@ export function SupportChat() {
             }}
             rows={2} maxLength={2000} placeholder="Type a message…"
             aria-label="Message the support team"
-            className="flex-1 rounded-[6px] border border-line-2 bg-surface px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-none"
+            className="flex-1 rounded-control border border-line-2 bg-surface px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-none"
           />
           <Button variant="primary" size="md" disabled={pending || !draft.trim()} onClick={send}>
             <Send aria-hidden /> {pending ? "…" : "Send"}

@@ -9,7 +9,6 @@ import { saveKycStep, submitKycCase } from "@/app/app/verify/actions";
 import { PageHeader } from "@/components/ui/page";
 import { Field, Input, Select, Checkbox } from "@/components/ui/field";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 
@@ -72,12 +71,11 @@ export function VerifyFlow({
       <PageHeader
         title="Verify your identity"
         description="Regulations require us to confirm who you are before you can fund an account or trade live. About five minutes."
-        actions={<Badge tone="demo">Simulated review</Badge>}
       />
 
       <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
         {/* Steps are addressable: a completed step can be revisited and corrected. */}
-        <nav aria-label="Verification steps" className="bg-surface border border-line rounded-[10px] shadow-e1 p-2">
+        <nav aria-label="Verification steps" className="bg-surface border border-line rounded-card shadow-e1 p-2">
           <ol className="flex flex-col gap-0.5">
             {STEPS.map((step, i) => {
               const isDone = done.has(step.key);
@@ -91,7 +89,7 @@ export function VerifyFlow({
                     onClick={() => setCurrent(step.key)}
                     aria-current={active ? "step" : undefined}
                     className={cn(
-                      "w-full flex items-center gap-2.5 h-9 px-2.5 rounded-[6px] text-left text-[13px] transition-colors",
+                      "w-full flex items-center gap-2.5 h-9 px-2.5 rounded-control text-left text-[13px] transition-colors",
                       active ? "bg-accent-soft text-accent font-medium" : "text-ink-2 hover:bg-sunken",
                       !reachable && "opacity-45 cursor-not-allowed hover:bg-transparent",
                     )}
@@ -118,9 +116,9 @@ export function VerifyFlow({
           </div>
         </nav>
 
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+        <div className="bg-surface border border-line rounded-card shadow-e1">
           {serverError && (
-            <div className="m-4 mb-0 flex items-start gap-2.5 rounded-[8px] bg-neg-soft px-3 py-2.5" role="alert">
+            <div className="m-4 mb-0 flex items-start gap-2.5 rounded-control bg-neg-soft px-3 py-2.5" role="alert">
               <p className="text-[13px] text-ink-2">{serverError}</p>
             </div>
           )}
@@ -380,12 +378,12 @@ function StepForm({
                 <option value="high">High - I accept substantial loss</option>
               </Select>
             </Field>
-            <div className="sm:col-span-2 rounded-[8px] bg-warn-soft p-3.5">
+            <div className="sm:col-span-2 rounded-control bg-warn-soft p-3.5">
               <Checkbox
                 id="acknowledgedRisk"
                 {...register("acknowledgedRisk")}
                 label="I understand that leveraged trading carries significant risk"
-                description="Losses can exceed deposits. This prototype does not provide financial advice and nothing here is a recommendation."
+                description="Losses can exceed deposits. We do not provide financial advice and nothing here is a recommendation."
               />
               {err("acknowledgedRisk") && (
                 <p className="text-[12.5px] text-neg mt-2" role="alert">{err("acknowledgedRisk")}</p>
@@ -445,7 +443,7 @@ function Upload({
       <label
         htmlFor={id}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 h-28 rounded-[8px] border border-dashed cursor-pointer",
+          "flex flex-col items-center justify-center gap-2 h-28 rounded-control border border-dashed cursor-pointer",
           "transition-colors text-center px-3",
           error ? "border-neg bg-neg-soft/40" : value ? "border-pos bg-pos-soft/40" : "border-line-2 hover:border-accent hover:bg-accent-soft/30",
         )}
@@ -487,8 +485,8 @@ function Outcome({
   action: React.ReactNode;
 }) {
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 px-6 py-14 flex flex-col items-center text-center gap-4">
-      <div className={cn("grid place-items-center size-12 rounded-[12px]", tone === "pos" ? "bg-pos-soft text-pos" : "bg-accent-soft text-accent")}>
+    <div className="bg-surface border border-line rounded-card shadow-e1 px-6 py-14 flex flex-col items-center text-center gap-4">
+      <div className={cn("grid place-items-center size-12 rounded-card", tone === "pos" ? "bg-pos-soft text-pos" : "bg-accent-soft text-accent")}>
         <Icon className="size-5" aria-hidden />
       </div>
       <h2 className="text-[17px] font-semibold text-ink">{title}</h2>

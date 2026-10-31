@@ -7,8 +7,8 @@ import { LinkButton } from "@/components/ui/button";
  */
 export function Forbidden({ needed }: { needed: string }) {
   return (
-    <div className="rounded-[10px] border border-line bg-surface shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-3">
-      <span className="grid place-items-center size-12 rounded-[12px] bg-warn-soft text-warn">
+    <div className="rounded-card border border-line bg-surface shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-3">
+      <span className="grid place-items-center size-12 rounded-card bg-warn-soft text-warn">
         <Lock className="size-5" aria-hidden />
       </span>
       <h1 className="text-[17px] font-semibold text-ink">You do not have access to this</h1>
