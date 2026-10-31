@@ -34,7 +34,7 @@ export function AdminNavLink({ item }: { item: AdminNavItem }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2.5 h-8 px-2.5 rounded-[6px] text-[13.5px] transition-colors",
+        "flex items-center gap-2.5 h-8 px-2.5 rounded-control text-[13.5px] transition-colors",
         active ? "bg-accent-soft text-accent font-medium" : "text-ink-2 hover:bg-sunken hover:text-ink",
       )}
     >

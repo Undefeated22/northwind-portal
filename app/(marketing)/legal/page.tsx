@@ -20,7 +20,7 @@ export default function LegalIndexPage() {
             <li key={slug}>
               <Link
                 href={`/legal/${slug}`}
-                className="flex items-center gap-3 rounded-[10px] border border-line bg-surface px-4 py-3.5 shadow-e1 hover:border-line-2 transition-colors"
+                className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3.5 shadow-e1 hover:border-line-2 transition-colors"
               >
                 <FileText className="size-4 text-ink-3 shrink-0" aria-hidden />
                 <span className="flex-1">

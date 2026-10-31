@@ -30,13 +30,13 @@ export function AssetCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "group text-left rounded-[10px] border bg-surface p-4 flex flex-col gap-3 shadow-e1",
+        "group text-left rounded-card border bg-surface p-4 flex flex-col gap-3 shadow-e1",
         "transition-[border-color,box-shadow] duration-[120ms] outline-none",
         selected ? "border-accent ring-2 ring-accent/25" : "border-line hover:border-line-2",
       )}
     >
       <div className="flex items-center gap-3">
-        <span className={cn("grid place-items-center size-9 rounded-[9px] text-[17px] font-semibold shrink-0", glyph.className)} aria-hidden>
+        <span className={cn("grid place-items-center size-9 rounded-control text-[17px] font-semibold shrink-0", glyph.className)} aria-hidden>
           {glyph.text}
         </span>
         <span className="min-w-0">

@@ -76,7 +76,7 @@ export default async function SupportPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         {CHANNELS.map((c) => (
-          <div key={c.title} className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2">
+          <div key={c.title} className="rounded-card border border-line bg-surface shadow-e1 p-4 flex flex-col gap-2">
             <c.icon className="size-5 text-accent" aria-hidden />
             <p className="text-[14px] font-semibold text-ink">{c.title}</p>
             <p className="text-[12.5px] text-ink-3 leading-relaxed">{c.body}</p>
@@ -99,7 +99,7 @@ export default async function SupportPage() {
         {tickets.length ? (
           <ul className="flex flex-col gap-3">
             {[...open, ...closed].map((t) => (
-              <li key={t.id} className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+              <li key={t.id} className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-line">
                   <div className="min-w-[220px] flex-1">
                     <p className="text-[14px] font-medium text-ink">{t.subject}</p>
@@ -119,7 +119,7 @@ export default async function SupportPage() {
                     <li
                       key={m.id}
                       className={cn(
-                        "rounded-[8px] px-3.5 py-2.5 max-w-[85%]",
+                        "rounded-control px-3.5 py-2.5 max-w-[85%]",
                         m.isStaff ? "bg-sunken border border-line" : "bg-accent-soft ml-auto",
                       )}
                     >
@@ -145,7 +145,7 @@ export default async function SupportPage() {
             ))}
           </ul>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState
               icon={LifeBuoy}
               title="No tickets yet"

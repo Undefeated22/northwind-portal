@@ -24,7 +24,7 @@ export function LeverageRow({ request: r, canDecide }: { request: R; canDecide: 
 
   return (
     <div className={cn(
-      "rounded-[10px] border bg-surface shadow-e1 px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2.5",
+      "rounded-card border bg-surface shadow-e1 px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2.5",
       increasing ? "border-warn/40" : "border-line",
     )}>
       <div className="min-w-[170px] flex-1">
@@ -53,7 +53,7 @@ export function LeverageRow({ request: r, canDecide }: { request: R; canDecide: 
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason (required to decline)"
             aria-label="Decision reason"
-            className="h-8 px-2.5 rounded-[6px] border border-line-2 bg-surface text-[12.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent min-w-[200px]"
+            className="h-8 px-2.5 rounded-control border border-line-2 bg-surface text-[12.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent min-w-[200px]"
           />
           <Button variant="primary" size="sm" disabled={pending}
                   onClick={() => startTransition(async () => setResult(await decideLeverage(r.id, "APPROVE", reason.trim() || undefined)))}>

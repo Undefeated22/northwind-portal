@@ -43,7 +43,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         aria-hidden
       />
       <div
-        className="relative mx-auto mt-[12vh] w-[min(92vw,600px)] rounded-[14px] border border-line
+        className="relative mx-auto mt-[12vh] w-[min(92vw,600px)] rounded-overlay border border-line
                    bg-raised shadow-e3 overflow-hidden"
       >
         <div className="flex items-center gap-2.5 px-3.5 h-12 border-b border-line">
@@ -122,7 +122,7 @@ function Item({ children, value, onSelect }: { children: React.ReactNode; value:
     <Command.Item
       value={value}
       onSelect={onSelect}
-      className="flex items-center gap-2.5 px-2 h-9 rounded-[6px] text-[13.5px] text-ink-2 cursor-pointer
+      className="flex items-center gap-2.5 px-2 h-9 rounded-control text-[13.5px] text-ink-2 cursor-pointer
                  data-[selected=true]:bg-accent-soft data-[selected=true]:text-ink"
     >
       {children}

@@ -258,9 +258,11 @@ console.log("ok - netting: averages weight by size, partial closes keep their ba
   // Marked at its own entry, an untouched position carries nothing.
   assert.equal(realisedPnlMinor(108_000n, 108_000n, 100n, true, inst3, 2), 0n);
 
-  // The action must pass the sign from the position, not a constant.
+  // The fill writer must pass the sign from the position, not a constant. Every
+  // fill — a client order or an engine execution — is persisted by
+  // lib/trading/execute.ts, so that is where the property lives.
   const { readFileSync } = await import("node:fs");
-  const act = readFileSync(new URL("../lib/trading/actions.ts", import.meta.url), "utf8");
+  const act = readFileSync(new URL("../lib/trading/execute.ts", import.meta.url), "utf8");
   // Zeroing is correct for a CLOSE — a closed position holds nothing. It is
   // wrong for a position that stays open, so only the closing write may do it.
   const zeroWrites = [...act.matchAll(/unrealisedPnlMinor:\s*0n/g)];

@@ -44,7 +44,7 @@ export function WithdrawalRow({ withdrawal: w, canApprove, canSecond }: { withdr
   const blocked = awaitingSecond && (w.isOwnFirstApproval || !canSecond);
 
   return (
-    <article className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+    <article className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 border-b border-line">
         <div className="min-w-[180px]">
           <p className="text-[19px] font-semibold font-[family-name:var(--font-mono)] tabular-nums text-ink leading-none">
@@ -100,7 +100,7 @@ export function WithdrawalRow({ withdrawal: w, canApprove, canSecond }: { withdr
             onChange={(e) => setReason(e.target.value)}
             placeholder="Reason — required to reject, shown to the client"
             aria-label="Rejection reason"
-            className="w-full h-[var(--control-h)] px-3 rounded-[6px] border border-line-2 bg-surface text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
+            className="w-full h-[var(--control-h)] px-3 rounded-control border border-line-2 bg-surface text-[13px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" size="md" disabled={pending || blocked} onClick={() => run("APPROVE")}>

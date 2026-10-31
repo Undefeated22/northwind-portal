@@ -57,7 +57,7 @@ export default async function AdminKycPage() {
             {queue.map((c) => <KycCaseRow key={c.id} kycCase={c} canDecide={canDecide} />)}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={BadgeCheck} title="Nothing waiting" description="Every submitted case has been decided." />
           </div>
         )}
@@ -67,7 +67,7 @@ export default async function AdminKycPage() {
         <Section title={`Still being filled in (${inProgress.length})`} description="Not yet submitted — nothing to decide.">
           <ul className="flex flex-col gap-2">
             {inProgress.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 rounded-[10px] border border-line bg-surface shadow-e1 px-4 py-2.5">
+              <li key={c.id} className="flex items-center gap-3 rounded-card border border-line bg-surface shadow-e1 px-4 py-2.5">
                 <span className="text-[13px] text-ink flex-1">{c.user.profile?.displayName ?? c.user.email}</span>
                 <span className="text-[12px] text-ink-3">
                   {c.steps.filter((s) => s.status === "COMPLETE").length} of {c.steps.length} steps
@@ -83,7 +83,7 @@ export default async function AdminKycPage() {
         <Section title="Recently decided">
           <ul className="flex flex-col gap-2">
             {decided.slice(0, 10).map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-[10px] border border-line bg-surface shadow-e1 px-4 py-2.5">
+              <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface shadow-e1 px-4 py-2.5">
                 <span className="text-[13px] text-ink flex-1 min-w-[160px]">{c.user.profile?.displayName ?? c.user.email}</span>
                 {c.decisionReason && <span className="text-[12px] text-ink-3 truncate max-w-[300px]">{c.decisionReason}</span>}
                 <Badge tone={c.status === "APPROVED" ? "positive" : "negative"}>{c.status.toLowerCase()}</Badge>

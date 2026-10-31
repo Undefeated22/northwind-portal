@@ -29,10 +29,10 @@ export function ProviderCard({
   const warning = drawdownWarning(provider.maxDrawdownBps);
 
   return (
-    <article className="flex flex-col rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden hover:border-line-2 transition-colors">
+    <article className="flex flex-col rounded-card border border-line bg-surface shadow-e1 overflow-hidden hover:border-line-2 transition-colors">
       <div className="flex items-start gap-3 px-4 pt-4 pb-3">
         <span
-          className="grid place-items-center size-9 rounded-[9px] bg-sunken text-ink-2 text-[13px] font-semibold shrink-0"
+          className="grid place-items-center size-9 rounded-control bg-sunken text-ink-2 text-[13px] font-semibold shrink-0"
           aria-hidden
         >
           {provider.displayName.split(" ").map((w) => w[0]).join("").slice(0, 2)}
@@ -49,7 +49,7 @@ export function ProviderCard({
       </div>
 
       {/* The pairing. Neither number is allowed to appear without the other. */}
-      <div className="grid grid-cols-2 gap-px bg-line mx-4 rounded-[8px] overflow-hidden">
+      <div className="grid grid-cols-2 gap-px bg-line mx-4 rounded-control overflow-hidden">
         <div className="bg-surface px-3 py-2.5">
           <p className="label !text-[9.5px]">Return</p>
           <p className={cn(
@@ -80,7 +80,7 @@ export function ProviderCard({
       </div>
 
       {warning && (
-        <div className="mx-4 mt-3 flex gap-2 rounded-[6px] bg-neg-soft px-2.5 py-2">
+        <div className="mx-4 mt-3 flex gap-2 rounded-control bg-neg-soft px-2.5 py-2">
           <TriangleAlert className="size-3.5 text-neg shrink-0 mt-0.5" aria-hidden />
           <p className="text-[11.5px] text-ink-2 leading-snug">{warning}</p>
         </div>

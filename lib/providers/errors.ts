@@ -48,7 +48,7 @@ export type PaymentErrorCode =
   | "not_authorised";
 
 export type ResearchErrorCode = "unknown_symbol" | "not_entitled" | "not_authorised";
-export type MarketDataErrorCode = "unknown_symbol" | "unsupported_timeframe";
+export type MarketDataErrorCode = "unknown_symbol" | "unsupported_timeframe" | "feed_unavailable";
 export type NotificationErrorCode = "unknown_notification" | "not_authorised";
 
 export const brokerError = (code: BrokerErrorCode, message: string, retryable = false) =>

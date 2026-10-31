@@ -59,14 +59,14 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
             <Badge tone="neutral"><Users className="size-3" aria-hidden /> {provider.followerCount.toLocaleString("en-US")} followers</Badge>
             <Badge tone="neutral">{provider.daysActive} days active</Badge>
             <Badge tone="neutral">Fee {bpsToPct(provider.feeBps, 0)}</Badge>
-            <Badge tone="demo">Simulated</Badge>
+            
           </div>
         </PageHeader>
       </div>
 
       {/* The warning sits above the numbers, not beneath them. */}
       {warning && (
-        <div className="flex gap-3 rounded-[10px] bg-neg-soft px-4 py-3">
+        <div className="flex gap-3 rounded-card bg-neg-soft px-4 py-3">
           <TriangleAlert className="size-5 text-neg shrink-0 mt-0.5" aria-hidden />
           <div>
             <p className="text-[13.5px] font-medium text-ink">{warning}</p>
@@ -130,7 +130,7 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
         </div>
       </Panel>
 
-      <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
+      <div className="flex gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-e1">
         <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
         <div className="text-[12.5px] text-ink-2 leading-relaxed">
           <p>
@@ -138,7 +138,7 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
             The provider is paid {bpsToPct(provider.feeBps, 0)} of profit.
           </p>
           <p className="mt-1 text-ink-3">
-            Simulated performance. Past results do not predict future returns. Copying a strategy risks your
+            Performance shown is illustrative. Past results do not predict future returns. Copying a strategy risks your
             own capital and is not advice or a recommendation.
           </p>
         </div>
@@ -149,7 +149,7 @@ export default async function ProviderPage({ params }: PageProps<"/app/copy/[slu
 
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+    <section className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
       <div className="px-4 py-3 border-b border-line">
         <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
         {subtitle && <p className="text-[12.5px] text-ink-3 mt-0.5">{subtitle}</p>}

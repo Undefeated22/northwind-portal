@@ -4,9 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth/dal";
-import { mockMarketDataProvider } from "@/lib/providers/market-data";
+import { marketData } from "@/lib/providers/live-market-data";
 import { marginRequiredMinor, validateVolume, validateProtection, lots } from "./margin";
-import { applyFill, realisedPnlMinor } from "./position";
+import { applyFill } from "./position";
+import { persistFill, moneyText as money, priceText } from "./execute";
+import { floatingFromMarks } from "./mark";
+import { marksForAccounts } from "./live-marks";
 
 export type OrderResult =
   | { ok: true; message: string; orderId: string }
@@ -31,9 +34,9 @@ const bigOrNull = (v: string | null | undefined): bigint | null =>
  * Place an order against the client's own account.
  *
  * A MARKET order fills here, at the current quote, and moves the position. A
- * LIMIT or STOP order is recorded as WORKING and left alone — nothing in this
- * prototype watches the tape to trigger it, and pretending otherwise would put
- * a fill on the record that never happened.
+ * LIMIT or STOP order is recorded as WORKING; the order engine
+ * (lib/trading/engine-run.ts) fills it when the live quote reaches its level.
+ * Stop-loss and take-profit levels travel with the fill onto the position.
  *
  * Ownership, margin and the venue's size rules are all re-checked inside the
  * transaction. An accountId from the browser is never trusted to be the
@@ -62,7 +65,7 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
   // is a ten-fold mispricing, so the check below refuses instead.
   let quoteScale: number | undefined;
   try {
-    const [quote] = await mockMarketDataProvider.getQuotes([p.symbol]);
+    const [quote] = await marketData.getQuotes([p.symbol]);
     if (!quote) return { ok: false, error: `No price available for ${p.symbol}.` };
     // Buy at the ask, sell at the bid. The spread is the cost of crossing it,
     // and quoting both sides at the mid would understate every entry.
@@ -73,6 +76,10 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
   }
 
   try {
+    // Live marks for the account's open positions, taken before the transaction
+    // for the same reason as the quote: no network call holds a database lock.
+    const marks = await marksForAccounts([p.accountId]);
+
     const result = await db.$transaction(async (tx) => {
       const account = await tx.tradingAccount.findFirst({
         where: { id: p.accountId, userId: user.id },
@@ -134,9 +141,7 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
       });
 
       const balance = account.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
-      const floating = account.positions.reduce((n, x) => n + x.unrealisedPnlMinor, 0n);
       const usedMargin = account.positions.reduce((n, x) => n + x.marginMinor, 0n);
-      const freeMargin = balance + floating - usedMargin;
 
       const existing = account.positions.find((x) => x.instrumentId === instrument.id) ?? null;
 
@@ -162,6 +167,14 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
       // could not afford today is refused rather than left to fail later.
       const currentMargin = existing?.marginMinor ?? 0n;
       const additionalMargin = projected ? projected.marginMinor - currentMargin : required;
+
+      // Free margin is only needed when the order ADDS margin; a reduction or a
+      // close passes regardless, so a missing price can never trap a client in a
+      // position. When it is needed it is marked live — the stored P&L would let
+      // an unrealised loss go uncounted.
+      const floating = additionalMargin > 0n ? floatingFromMarks(account.positions, marks) : 0n;
+      if (floating === null) throw new Error("REFUSE:Live prices for your open positions are unavailable right now, so free margin cannot be confirmed. No order was placed — try again in a moment.");
+      const freeMargin = balance + floating - usedMargin;
 
       if (additionalMargin > freeMargin) {
         const short = additionalMargin - freeMargin;
@@ -202,74 +215,17 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
       // two disagreeing.
       const outcome = projected!;
 
-      await tx.trade.create({
-        data: {
-          accountId: account.id,
-          orderId: order.id,
-          instrumentId: instrument.id,
-          executedVolumeMinor: volumeMinor,
-          executedPriceMinor: quotePriceMinor,
-          currency: account.currency,
-          scale: account.scale,
-          executedAt: new Date(),
-        },
+      await persistFill(tx, {
+        account,
+        instrument,
+        existing,
+        side: p.side,
+        volumeMinor,
+        priceMinor: quotePriceMinor,
+        orderId: order.id,
+        protection: { stopLossMinor: stopLoss, takeProfitMinor: takeProfit },
+        outcome,
       });
-
-      if (outcome.position === null && existing) {
-        await tx.position.update({
-          where: { id: existing.id },
-          data: { netVolumeMinor: 0n, marginMinor: 0n, unrealisedPnlMinor: 0n, closedAt: new Date() },
-        });
-      } else if (existing) {
-        await tx.position.update({
-          where: { id: existing.id },
-          data: {
-            netVolumeMinor: outcome.position!.netVolumeMinor,
-            averagePriceMinor: outcome.position!.averagePriceMinor,
-            marginMinor: outcome.marginMinor,
-            // Marked at the price this fill traded at. Zeroing it was only
-            // right when the average moved TO the fill price — opening or
-            // reversing. After a partial close the remainder keeps its original
-            // entry, so it carries real unrealised P&L, and writing zero
-            // invented or destroyed exactly that much free margin.
-            unrealisedPnlMinor: realisedPnlMinor(
-              outcome.position!.averagePriceMinor,
-              quotePriceMinor,
-              outcome.position!.netVolumeMinor < 0n ? -outcome.position!.netVolumeMinor : outcome.position!.netVolumeMinor,
-              outcome.position!.netVolumeMinor > 0n,
-              instrument,
-              account.scale,
-            ),
-          },
-        });
-      } else {
-        await tx.position.create({
-          data: {
-            accountId: account.id,
-            instrumentId: instrument.id,
-            netVolumeMinor: outcome.position!.netVolumeMinor,
-            averagePriceMinor: outcome.position!.averagePriceMinor,
-            marginMinor: outcome.marginMinor,
-            currency: account.currency,
-            scale: account.scale,
-          },
-        });
-      }
-
-      // Realised P&L is cash. It belongs in the ledger, where the balance is
-      // derived from, not folded into a position column.
-      if (outcome.realisedPnlMinor !== 0n) {
-        await tx.ledgerEntry.create({
-          data: {
-            accountId: account.id,
-            amountMinor: outcome.realisedPnlMinor,
-            currency: account.currency,
-            scale: account.scale,
-            kind: "PNL",
-            memo: `${instrument.symbol} ${outcome.realisedPnlMinor > 0n ? "profit" : "loss"} on ${lots(volumeMinor, instrument.volumeScale)} lots`,
-          },
-        });
-      }
 
       const verb = outcome.position === null ? "closed" : outcome.reversed ? "reversed" : "filled";
       const pnlText = outcome.realisedPnlMinor !== 0n
@@ -291,17 +247,21 @@ export async function submitOrder(raw: unknown): Promise<OrderResult> {
   }
 }
 
-/** Signed minor units to a readable figure. Integer in, string out. */
-function money(minor: bigint, scale: number): string {
-  const neg = minor < 0n;
-  const abs = neg ? -minor : minor;
-  const d = 10n ** BigInt(scale);
-  const whole = (abs / d).toLocaleString("en-US");
-  const frac = scale > 0 ? `.${(abs % d).toString().padStart(scale, "0")}` : "";
-  return `${neg ? "−" : ""}${whole}${frac}`;
-}
+export type CancelResult = { ok: true; message: string } | { ok: false; error: string };
 
-function priceText(minor: bigint, scale: number): string {
-  const d = 10n ** BigInt(scale);
-  return `${minor / d}.${(minor % d).toString().padStart(scale, "0")}`;
+/**
+ * Cancel a resting order. One statement does both checks — the order must be
+ * the caller's AND still WORKING — so a foreign id and an order the engine has
+ * just filled both match zero rows and change nothing.
+ */
+export async function cancelOrder(orderId: unknown): Promise<CancelResult> {
+  const user = await requireUser();
+  if (typeof orderId !== "string" || !orderId) return { ok: false, error: "No order given." };
+  const done = await db.order.updateMany({
+    where: { id: orderId, status: "WORKING", account: { userId: user.id } },
+    data: { status: "CANCELLED", closedAt: new Date(), statusReason: "Cancelled by you." },
+  });
+  if (done.count !== 1) return { ok: false, error: "That order is no longer working — it may have just filled or expired." };
+  revalidatePath("/app", "layout");
+  return { ok: true, message: "Order cancelled." };
 }

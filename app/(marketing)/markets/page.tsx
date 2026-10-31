@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
-import { mockMarketDataProvider } from "@/lib/providers/market-data";
+import { marketData } from "@/lib/providers/live-market-data";
 import { Hero, Section, CtaLink } from "@/components/marketing/blocks";
-import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = {
   title: "Markets",
@@ -22,7 +21,7 @@ const CLASS_BLURB: Record<string, string> = {
 export default async function MarketsPage() {
   // The typical spread comes from the feed that quotes these instruments, so
   // the page can state a cost rather than only promising one in its description.
-  const feed = await mockMarketDataProvider.getInstruments();
+  const feed = await marketData.getInstruments();
   const spreadBySymbol = new Map(feed.map((f) => [f.symbol, `${f.typicalSpreadPoints} pts`]));
 
   const instruments = await db.instrument.findMany({
@@ -57,7 +56,7 @@ export default async function MarketsPage() {
           lede={CLASS_BLURB[assetClass]}
           className="border-b border-line last:border-0"
         >
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-[13px] min-w-[620px]">
                 <thead>
@@ -100,12 +99,13 @@ export default async function MarketsPage() {
         <div className="flex flex-col gap-3 max-w-[70ch]">
           <div className="flex items-center gap-2">
             <h2 className="text-[19px] font-semibold text-ink">A note on this list</h2>
-            <Badge tone="demo">Simulated</Badge>
           </div>
           <p className="text-[14px] text-ink-2 leading-relaxed">
-            This catalogue is generated from the prototype&apos;s own database. A live venue would carry
-            hundreds of instruments and publish a full contract specification for each, including swap rates,
-            trading hours per session and the margin requirement at every tier.
+            Bitcoin, euro/dollar and gold are priced from live market data — gold from PAX Gold (PAXG), which
+            is backed one-for-one by troy ounces of London Good Delivery gold. Other instruments are
+            indicative. No price here is executable. Full contract specifications — swap
+            rates, trading hours per session and the margin requirement at every tier — are published per
+            instrument inside the platform.
           </p>
           <CtaLink href="/register" variant="quiet">Open a demo account and try them</CtaLink>
         </div>

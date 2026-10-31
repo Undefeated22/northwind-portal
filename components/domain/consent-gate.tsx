@@ -37,9 +37,9 @@ export function ConsentGate({
   const shares = integration.dataShared.split(";").map((s) => s.trim()).filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-[640px] bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+    <div className="mx-auto max-w-[640px] bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
       <div className="flex items-start gap-3 px-5 py-4 border-b border-line bg-sunken">
-        <span className="grid place-items-center size-9 rounded-[9px] bg-accent-soft text-accent shrink-0">
+        <span className="grid place-items-center size-9 rounded-control bg-accent-soft text-accent shrink-0">
           {state.reason === "outdated" ? <RotateCcw className="size-4.5" aria-hidden /> : <ShieldQuestion className="size-4.5" aria-hidden />}
         </span>
         <div className="min-w-0 flex-1">
@@ -59,7 +59,7 @@ export function ConsentGate({
         )}
 
         {/* The concrete list, not a paragraph of prose nobody reads. */}
-        <div className="rounded-[8px] border border-line bg-sunken/60 p-3.5">
+        <div className="rounded-control border border-line bg-sunken/60 p-3.5">
           <p className="label mb-2">What this service receives</p>
           <ul className="flex flex-col gap-1.5">
             {shares.map((item) => (
@@ -71,7 +71,7 @@ export function ConsentGate({
           </ul>
         </div>
 
-        <div className="flex gap-2.5 rounded-[8px] bg-accent-soft px-3 py-2.5">
+        <div className="flex gap-2.5 rounded-control bg-accent-soft px-3 py-2.5">
           <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
           <p className="text-[12.5px] text-ink-2 leading-relaxed">
             Nothing is sent to {integration.vendor} until you agree. You can withdraw consent at any time

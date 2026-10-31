@@ -51,9 +51,9 @@ export default async function DownloadsPage() {
             const Icon = ICON[d.platformKind] ?? HardDrive;
 
             return (
-              <article key={d.id} className="flex flex-col rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+              <article key={d.id} className="flex flex-col rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
                 <div className="flex items-start gap-3 px-4 py-3.5 border-b border-line">
-                  <span className="grid place-items-center size-10 rounded-[10px] bg-accent-soft text-accent shrink-0">
+                  <span className="grid place-items-center size-10 rounded-card bg-accent-soft text-accent shrink-0">
                     <Icon className="size-5" aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export default async function DownloadsPage() {
                   )}
 
                   {previous.length > 0 && (
-                    <details className="rounded-[8px] border border-line bg-sunken/50 px-3 py-2">
+                    <details className="rounded-control border border-line bg-sunken/50 px-3 py-2">
                       <summary className="text-[12.5px] text-ink-2 cursor-pointer select-none">
                         Previous releases ({previous.length})
                       </summary>
@@ -109,7 +109,7 @@ export default async function DownloadsPage() {
                       <DownloadIcon aria-hidden /> Download v{current?.version ?? "—"}
                     </Button>
                     <p className="text-[11.5px] text-ink-3 mt-1.5">
-                      Downloads are disabled in this prototype — no installer is hosted.
+                      Installers are not yet available.
                     </p>
                   </div>
                 </div>
@@ -118,16 +118,16 @@ export default async function DownloadsPage() {
           })}
         </div>
       ) : (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+        <div className="rounded-card border border-line bg-surface shadow-e1">
           <EmptyState icon={DownloadIcon} title="No downloads available" description="Platform builds will be listed here." />
         </div>
       )}
 
-      <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
+      <div className="flex gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-e1">
         <Info className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
         <p className="text-[12.5px] text-ink-2 leading-relaxed">
           Trading leveraged products carries significant risk and may not be suitable for everyone. Losses can
-          exceed deposits. This is a prototype and is not a regulated service.
+          exceed deposits. Northwind Markets is not a regulated service.
         </p>
       </div>
     </div>

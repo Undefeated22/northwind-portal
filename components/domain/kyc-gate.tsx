@@ -21,8 +21,8 @@ export function KycGate({
   const reviewing = kycStatus === "in-review";
 
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-4">
-      <div className={`grid place-items-center size-12 rounded-[12px] ${reviewing ? "bg-accent-soft text-accent" : "bg-warn-soft text-warn"}`}>
+    <div className="bg-surface border border-line rounded-card shadow-e1 px-6 py-12 flex flex-col items-center text-center gap-4">
+      <div className={`grid place-items-center size-12 rounded-card ${reviewing ? "bg-accent-soft text-accent" : "bg-warn-soft text-warn"}`}>
         {reviewing ? <Clock className="size-5" aria-hidden /> : <ShieldAlert className="size-5" aria-hidden />}
       </div>
 

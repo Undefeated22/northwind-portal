@@ -13,7 +13,7 @@ function Result({ state }: { state: SettingsState }) {
   if (!state.ok && !state.error) return null;
   return (
     <p className={cn(
-      "flex items-start gap-1.5 text-[12.5px] rounded-[6px] px-2.5 py-1.5",
+      "flex items-start gap-1.5 text-[12.5px] rounded-control px-2.5 py-1.5",
       state.ok ? "bg-pos-soft text-pos" : "bg-neg-soft text-neg",
     )}>
       {state.ok ? <Check className="size-3.5 shrink-0 mt-0.5" aria-hidden />
@@ -33,7 +33,7 @@ export function ProfileForm({ values, locked }: { values: ProfileValues; locked:
   return (
     <form action={action} className="flex flex-col gap-4">
       {locked && (
-        <p className="flex items-start gap-2 text-[12.5px] text-ink-2 bg-sunken rounded-[6px] px-2.5 py-2">
+        <p className="flex items-start gap-2 text-[12.5px] text-ink-2 bg-sunken rounded-control px-2.5 py-2">
           <Lock className="size-3.5 shrink-0 mt-0.5 text-ink-3" aria-hidden />
           Your legal name and date of birth are fixed now that verification is approved — changing them
           would invalidate a check that has already passed. Support can correct them.

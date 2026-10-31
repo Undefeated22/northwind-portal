@@ -45,7 +45,7 @@ export default async function SettingsPage() {
         description="The name on the account, and how to reach you."
         actions={locked ? <Badge tone="positive">Verified</Badge> : undefined}
       >
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5">
+        <div className="rounded-card border border-line bg-surface shadow-e1 p-5">
           <ProfileForm
             locked={locked}
             values={{
@@ -62,7 +62,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section title="Residential address" description="Held on your profile. Verification collects its own copy separately.">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5">
+        <div className="rounded-card border border-line bg-surface shadow-e1 p-5">
           <AddressForm
             values={{
               line1: address?.line1 ?? "",
@@ -77,7 +77,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section title="Preferences">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5">
+        <div className="rounded-card border border-line bg-surface shadow-e1 p-5">
           <PreferencesForm locale={prefs.locale} timezone={prefs.timezone} />
         </div>
       </Section>
@@ -85,7 +85,7 @@ export default async function SettingsPage() {
       {/* Email and password are security-critical, so they live with the rest of
           the security controls rather than being duplicated here. */}
       <Section title="Sign-in and security">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-5 flex items-start gap-3">
+        <div className="rounded-card border border-line bg-surface shadow-e1 p-5 flex items-start gap-3">
           <ShieldCheck className="size-5 text-accent shrink-0 mt-0.5" aria-hidden />
           <div className="flex-1 min-w-0">
             <p className="text-[13.5px] text-ink">

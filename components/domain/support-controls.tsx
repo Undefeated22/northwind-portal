@@ -24,7 +24,7 @@ export function NewTicketButton() {
   }
 
   return (
-    <div className="w-full rounded-[10px] border border-line bg-surface p-4 shadow-e1 flex flex-col gap-3">
+    <div className="w-full rounded-card border border-line bg-surface p-4 shadow-e1 flex flex-col gap-3">
       <h2 className="text-[15px] font-semibold text-ink">Open a ticket</h2>
 
       <input
@@ -32,7 +32,7 @@ export function NewTicketButton() {
         onChange={(e) => setSubject(e.target.value)}
         placeholder="Subject"
         aria-label="Subject"
-        className="h-10 px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
+        className="h-10 px-3 rounded-control border border-line-2 bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
       />
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -40,7 +40,7 @@ export function NewTicketButton() {
           value={category}
           onChange={(e) => setCategory(e.target.value as typeof category)}
           aria-label="Category"
-          className="h-10 px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
+          className="h-10 px-3 rounded-control border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
         >
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
@@ -48,7 +48,7 @@ export function NewTicketButton() {
           value={priority}
           onChange={(e) => setPriority(e.target.value as typeof priority)}
           aria-label="Priority"
-          className="h-10 px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
+          className="h-10 px-3 rounded-control border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
         >
           <option value="LOW">Low</option>
           <option value="NORMAL">Normal</option>
@@ -62,7 +62,7 @@ export function NewTicketButton() {
         rows={4}
         placeholder="What happened? Include a reference number if you have one."
         aria-label="Message"
-        className="rounded-[6px] border border-line-2 bg-surface px-3 py-2 text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
+        className="rounded-control border border-line-2 bg-surface px-3 py-2 text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent resize-y"
       />
 
       <div className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export function TicketReply({ ticketId }: { ticketId: string }) {
           onChange={(e) => setBody(e.target.value)}
           placeholder="Write a reply…"
           aria-label="Reply"
-          className="flex-1 h-[var(--control-h)] px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
+          className="flex-1 h-[var(--control-h)] px-3 rounded-control border border-line-2 bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent"
         />
         <Button
           variant="primary"

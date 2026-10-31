@@ -66,7 +66,7 @@ export function TableToolbar({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="w-full h-[var(--control-h)] pl-8.5 pr-3 rounded-[6px] border border-line bg-surface
+            className="w-full h-[var(--control-h)] pl-8.5 pr-3 rounded-control border border-line bg-surface
                        text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent transition-colors"
             style={{ paddingLeft: "2.1rem" }}
           />
@@ -79,7 +79,7 @@ export function TableToolbar({
             value={query.from ?? ""}
             onChange={(e) => push({ from: e.target.value || undefined })}
             aria-label="From date"
-            className="h-[var(--control-h)] px-2.5 rounded-[6px] border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
+            className="h-[var(--control-h)] px-2.5 rounded-control border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
           />
           <span className="text-ink-4 text-[12px]">to</span>
           <input
@@ -87,7 +87,7 @@ export function TableToolbar({
             value={query.to ?? ""}
             onChange={(e) => push({ to: e.target.value || undefined })}
             aria-label="To date"
-            className="h-[var(--control-h)] px-2.5 rounded-[6px] border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
+            className="h-[var(--control-h)] px-2.5 rounded-control border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
           />
         </div>
 
@@ -100,7 +100,7 @@ export function TableToolbar({
                 <button
                   type="button"
                   className={cn(
-                    "inline-flex items-center gap-1.5 h-[var(--control-h)] px-2.5 rounded-[6px] border text-[13px] transition-colors",
+                    "inline-flex items-center gap-1.5 h-[var(--control-h)] px-2.5 rounded-control border text-[13px] transition-colors",
                     selected.size
                       ? "border-accent-line bg-accent-soft text-accent"
                       : "border-line bg-surface text-ink-2 hover:border-line-2",
@@ -123,7 +123,7 @@ export function TableToolbar({
                       else next.add(o.value);
                       push({ filters: { ...query.filters, [col.key]: [...next] } });
                     }}
-                    className="w-full flex items-center gap-2.5 h-8 px-2 rounded-[6px] text-[13.5px] text-ink-2 hover:bg-sunken text-left"
+                    className="w-full flex items-center gap-2.5 h-8 px-2 rounded-control text-[13.5px] text-ink-2 hover:bg-sunken text-left"
                   >
                     <span className={cn(
                       "grid place-items-center size-4 rounded-[4px] border",
@@ -167,7 +167,7 @@ export function TableToolbar({
                     disabled={col.sticky}
                     onClick={() => toggleColumn(col.key)}
                     className={cn(
-                      "w-full flex items-center gap-2.5 h-8 px-2 rounded-[6px] text-[13.5px] text-left",
+                      "w-full flex items-center gap-2.5 h-8 px-2 rounded-control text-[13.5px] text-left",
                       col.sticky ? "text-ink-4 cursor-not-allowed" : "text-ink-2 hover:bg-sunken",
                     )}
                     title={col.sticky ? "This column identifies the row and cannot be hidden" : undefined}

@@ -16,7 +16,7 @@ export default async function AdminHome() {
   const staff = await requireStaff();
   if (!staff.permissions.has("analytics.read")) {
     return (
-      <div className="rounded-[10px] border border-line bg-surface shadow-e1 p-6">
+      <div className="rounded-card border border-line bg-surface shadow-e1 p-6">
         <h1 className="text-[18px] font-semibold text-ink">Welcome, {staff.name.split(" ")[0]}</h1>
         <p className="text-[13.5px] text-ink-2 mt-1">
           Your role does not include analytics. Use the navigation for the areas you can reach.
@@ -50,7 +50,7 @@ export default async function AdminHome() {
               <Link
                 key={q.href}
                 href={q.href}
-                className="flex items-center gap-3 rounded-[10px] border border-warn/40 bg-warn-soft px-4 py-3 hover:border-warn transition-colors"
+                className="flex items-center gap-3 rounded-card border border-warn/40 bg-warn-soft px-4 py-3 hover:border-warn transition-colors"
               >
                 <q.icon className="size-5 text-warn shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
@@ -86,11 +86,11 @@ export default async function AdminHome() {
         </Section>
       )}
 
-      <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
+      <div className="flex gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-e1">
         <TriangleAlert className="size-4 text-warn shrink-0 mt-0.5" aria-hidden />
         <p className="text-[12.5px] text-ink-2 leading-relaxed">
-          This is a prototype against simulated data. Approving a withdrawal here moves nothing real, but the
-          controls, permissions and audit trail behave exactly as they would in production.
+          Withdrawals are not enabled, so approving one here moves no funds. The controls, permissions and
+          audit trail behave exactly as they would with payouts live.
         </p>
       </div>
     </div>

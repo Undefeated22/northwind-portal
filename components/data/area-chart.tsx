@@ -134,7 +134,7 @@ export function AreaChart({
 
       {hp && (
         <div
-          className="pointer-events-none absolute top-1 z-10 rounded-[8px] border border-line bg-raised px-2.5 py-1.5 shadow-e2"
+          className="pointer-events-none absolute top-1 z-10 rounded-control border border-line bg-raised px-2.5 py-1.5 shadow-e2"
           style={{
             left: `clamp(0px, ${x(hover!)}px - 50%, ${w - 130}px)`,
           }}

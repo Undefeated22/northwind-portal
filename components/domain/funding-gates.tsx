@@ -6,7 +6,6 @@ import { ArrowRight, ArrowLeftRight, Check } from "lucide-react";
 import { submitTransfer } from "@/lib/funding/transfer-actions";
 import { EmptyState } from "@/components/ui/states";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import type { FundableAccount } from "./deposit-flow";
 
@@ -33,7 +32,7 @@ export function TransferForm({
 
   if (accounts.length < 2) {
     return (
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+      <div className="bg-surface border border-line rounded-card shadow-e1">
         <EmptyState
           icon={ArrowLeftRight}
           title="You need a second account to transfer"
@@ -55,7 +54,7 @@ export function TransferForm({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-4">
+      <div className="bg-surface border border-line rounded-card shadow-e1 p-4 flex flex-col gap-4">
         <div className="grid gap-3 lg:grid-cols-[1fr_auto_1fr] lg:items-end">
           <Side label="From" accounts={accounts} value={fromId} onChange={setFromId} account={from}
                 resulting={valid ? from.freeMarginMinor - BigInt(Math.round(value * 10 ** from.scale)) : undefined} />
@@ -86,7 +85,7 @@ export function TransferForm({
                 aria-invalid={overdrawn}
                 aria-describedby={overdrawn ? "tx-error" : undefined}
                 className={cn(
-                  "w-full h-11 pl-3 pr-14 rounded-[6px] border bg-surface text-[16px] text-ink outline-none",
+                  "w-full h-11 pl-3 pr-14 rounded-control border bg-surface text-[16px] text-ink outline-none",
                   "font-[family-name:var(--font-mono)] tabular-nums placeholder:text-ink-4 transition-colors",
                   overdrawn ? "border-neg" : "border-line-2 focus:border-accent",
                 )}
@@ -112,7 +111,7 @@ export function TransferForm({
         {error && <p className="text-[12.5px] text-neg" role="alert">{error}</p>}
 
         {done ? (
-          <div className="flex items-start gap-2.5 rounded-[8px] bg-pos-soft px-3 py-2.5">
+          <div className="flex items-start gap-2.5 rounded-control bg-pos-soft px-3 py-2.5">
             <Check className="size-4 text-pos shrink-0 mt-0.5" aria-hidden />
             <p className="text-[12.5px] text-ink-2">
               Transfer completed. Reference{" "}
@@ -149,10 +148,9 @@ export function TransferForm({
         )}
       </div>
 
-      <aside className="bg-surface border border-line rounded-[10px] shadow-e1 p-4 flex flex-col gap-2.5">
+      <aside className="bg-surface border border-line rounded-card shadow-e1 p-4 flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <h3 className="text-[13.5px] font-semibold text-ink">Internal transfer</h3>
-          <Badge tone="demo">Simulated</Badge>
         </div>
         <p className="text-[12.5px] text-ink-3 leading-relaxed">
           Moves settled funds between two of your own accounts. Free margin is the limit — funds backing an open
@@ -183,7 +181,7 @@ function Side({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 px-3 rounded-[6px] border border-line-2 bg-surface text-[14px] text-ink outline-none focus:border-accent transition-colors"
+        className="h-11 px-3 rounded-control border border-line-2 bg-surface text-[14px] text-ink outline-none focus:border-accent transition-colors"
       >
         {accounts.map((a) => (
           <option key={a.id} value={a.id}>{a.nickname} · #{a.number}</option>

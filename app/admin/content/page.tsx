@@ -49,7 +49,7 @@ export default async function AdminContentPage() {
       </div>
 
       <Section title={`Rewards (${rewards.length})`}>
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {rewards.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px]">
@@ -74,7 +74,7 @@ export default async function AdminContentPage() {
       </Section>
 
       <Section title={`Promotions (${promotions.length})`}>
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {promotions.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px]">
@@ -100,7 +100,7 @@ export default async function AdminContentPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title={`Competitions (${competitions.length})`}>
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <ul className="divide-y divide-line">
               {competitions.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px]">
@@ -120,7 +120,7 @@ export default async function AdminContentPage() {
         </Section>
 
         <Section title={`Platform builds (${downloads.length})`}>
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <ul className="divide-y divide-line">
               {downloads.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 px-4 py-2.5 text-[12.5px]">

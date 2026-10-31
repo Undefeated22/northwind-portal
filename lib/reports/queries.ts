@@ -1,8 +1,13 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { liveMarks, MARKABLE_SELECT } from "@/lib/trading/live-marks";
+import { markKey } from "@/lib/trading/mark";
 import { requireSession } from "@/lib/auth/dal";
-import type { TableQuery, TableResult } from "@/lib/table/types";
-import type { TransactionRow, OrderRow, PositionRow, LeverageRow } from "./definitions";
+import type { ColumnType, TableQuery, TableResult } from "@/lib/table/types";
+import {
+  transactionColumns, orderColumns, leverageColumns,
+  type TransactionRow, type OrderRow, type PositionRow, type LeverageRow,
+} from "./definitions";
 
 /**
  * Server-side sort, filter and paging from row one.
@@ -22,11 +27,23 @@ function dateWhere(field: string, q: TableQuery): Where {
   return { [field]: { ...(gte && { gte }), ...(lt && { lt }) } };
 }
 
-function enumWhere(q: TableQuery, map: Record<string, string>): Where {
+/**
+ * Filters from the URL, kept to the values the column itself declares.
+ *
+ * The query string is untrusted: an unknown value (`?status=BOGUS`) used to go
+ * straight into the WHERE, the database rejected it as not a member of the
+ * enum, and the report crashed into its error boundary. Unknown values are now
+ * dropped, so a hand-edited link degrades to "no such filter".
+ */
+function enumWhere(q: TableQuery, map: Record<string, string>, columns: readonly { key: string; type: ColumnType }[]): Where {
   const where: Where = {};
   for (const [key, values] of Object.entries(q.filters)) {
     const field = map[key];
-    if (field && values.length) where[field] = { in: values };
+    const type = columns.find((c) => c.key === key)?.type;
+    if (!field || type?.kind !== "enum") continue;
+    const allowed = new Set(type.options.map((o) => o.value));
+    const kept = values.filter((v) => allowed.has(v));
+    if (kept.length) where[field] = { in: kept };
   }
   return where;
 }
@@ -54,7 +71,7 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
   const where = {
     ...scope,
     ...dateWhere("createdAt", q),
-    ...enumWhere(q, TX_FILTER),
+    ...enumWhere(q, TX_FILTER, transactionColumns),
     ...(q.search ? { reference: { contains: q.search, mode: "insensitive" as const } } : {}),
   };
 
@@ -113,7 +130,7 @@ export async function getTransactions(q: TableQuery): Promise<TableResult<Transa
 
 // ── orders ────────────────────────────────────────────────────────────────
 const ORDER_SORT = { symbol: "instrument.symbol", side: "side", type: "type", status: "status", volume: "requestedVolumeMinor", placedAt: "placedAt", closedAt: "closedAt" };
-const ORDER_FILTER = { side: "side", type: "type", status: "status" };
+const ORDER_FILTER = { side: "side", type: "type", status: "status", origin: "origin" };
 
 export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
   const { userId } = await requireSession();
@@ -121,7 +138,7 @@ export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
   const where = {
     ...scope,
     ...dateWhere("placedAt", q),
-    ...enumWhere(q, ORDER_FILTER),
+    ...enumWhere(q, ORDER_FILTER, orderColumns),
     ...(q.search ? { instrument: { symbol: { contains: q.search.toUpperCase() } } } : {}),
   };
 
@@ -133,10 +150,11 @@ export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
       take: q.size,
       select: {
         id: true, side: true, type: true, status: true,
-        requestedVolumeMinor: true, filledVolumeMinor: true, limitPriceMinor: true,
-        placedAt: true, closedAt: true,
+        requestedVolumeMinor: true, filledVolumeMinor: true, limitPriceMinor: true, stopPriceMinor: true,
+        origin: true, statusReason: true, placedAt: true, closedAt: true,
         instrument: { select: { symbol: true, priceScale: true } },
         account: { select: { number: true } },
+        trades: { select: { executedPriceMinor: true }, orderBy: { executedAt: "asc" }, take: 1 },
       },
     }),
     db.order.count({ where }),
@@ -147,7 +165,8 @@ export async function getOrders(q: TableQuery): Promise<TableResult<OrderRow>> {
     rows: rows.map((o) => ({
       id: o.id, symbol: o.instrument.symbol, side: o.side, type: o.type, status: o.status,
       requestedVolumeMinor: o.requestedVolumeMinor, filledVolumeMinor: o.filledVolumeMinor,
-      limitPriceMinor: o.limitPriceMinor, priceScale: o.instrument.priceScale,
+      priceMinor: o.trades[0]?.executedPriceMinor ?? o.limitPriceMinor ?? o.stopPriceMinor,
+      priceScale: o.instrument.priceScale, origin: o.origin, statusReason: o.statusReason,
       placedAt: o.placedAt, closedAt: o.closedAt, accountNumber: o.account.number,
     })),
     total,
@@ -175,21 +194,24 @@ export async function getPositions(q: TableQuery): Promise<TableResult<PositionR
       skip: (q.page - 1) * q.size,
       take: q.size,
       select: {
-        id: true, netVolumeMinor: true, averagePriceMinor: true,
+        ...MARKABLE_SELECT,
         unrealisedPnlMinor: true, marginMinor: true, openedAt: true,
-        instrument: { select: { symbol: true, priceScale: true } },
-        account: { select: { number: true } },
+        stopLossMinor: true, takeProfitMinor: true,
+        account: { select: { number: true, scale: true } },
       },
     }),
     db.position.count({ where }),
     db.position.count({ where: scope }),
   ]);
+  // Unrealised P&L at the live quote; the stored mark only where a venue did not answer.
+  const marks = await liveMarks(rows.map((p) => ({ ...p, accountScale: p.account.scale })));
 
   return {
     rows: rows.map((p) => ({
       id: p.id, symbol: p.instrument.symbol, netVolumeMinor: p.netVolumeMinor,
       averagePriceMinor: p.averagePriceMinor, priceScale: p.instrument.priceScale,
-      unrealisedPnlMinor: p.unrealisedPnlMinor, marginMinor: p.marginMinor,
+      unrealisedPnlMinor: marks.get(markKey(p.id, p.netVolumeMinor)) ?? p.unrealisedPnlMinor, marginMinor: p.marginMinor,
+      stopLossMinor: p.stopLossMinor, takeProfitMinor: p.takeProfitMinor,
       openedAt: p.openedAt, accountNumber: p.account.number,
     })),
     total,
@@ -204,7 +226,7 @@ const LEV_FILTER = { status: "status" };
 export async function getLeverageRequests(q: TableQuery): Promise<TableResult<LeverageRow>> {
   const { userId } = await requireSession();
   const scope = { userId };
-  const where = { ...scope, ...dateWhere("submittedAt", q), ...enumWhere(q, LEV_FILTER) };
+  const where = { ...scope, ...dateWhere("submittedAt", q), ...enumWhere(q, LEV_FILTER, leverageColumns) };
 
   const [rows, total, unfilteredTotal] = await Promise.all([
     db.leverageRequest.findMany({

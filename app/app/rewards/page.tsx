@@ -103,7 +103,7 @@ export default async function RewardsPage() {
               const affordable = BigInt(r.pointsCost) <= balance;
               const out = r.status === "OUT_OF_STOCK" || r.stock === 0;
               return (
-                <article key={r.id} className="flex flex-col rounded-[10px] border border-line bg-surface shadow-e1 p-4 gap-3">
+                <article key={r.id} className="flex flex-col rounded-card border border-line bg-surface shadow-e1 p-4 gap-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="text-[14.5px] font-semibold text-ink">{r.title}</h3>
@@ -139,7 +139,7 @@ export default async function RewardsPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={Gift} title="No rewards available" description="New rewards are added regularly." />
           </div>
         )}
@@ -147,7 +147,7 @@ export default async function RewardsPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Points ledger" description="Append-only. Your balance is the sum of these rows.">
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             {entries.length ? (
               <ul className="divide-y divide-line">
                 {entries.map((e) => {
@@ -181,7 +181,7 @@ export default async function RewardsPage() {
         </Section>
 
         <Section title="Redemption history">
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             {redemptions.length ? (
               <ul className="divide-y divide-line">
                 {redemptions.map((r) => (

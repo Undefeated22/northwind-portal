@@ -12,7 +12,7 @@ export function SignInForm() {
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {state.error && (
-        <div className="flex items-start gap-2.5 rounded-[8px] bg-neg-soft px-3 py-2.5" role="alert">
+        <div className="flex items-start gap-2.5 rounded-control bg-neg-soft px-3 py-2.5" role="alert">
           <AlertCircle className="size-4 text-neg shrink-0 mt-0.5" aria-hidden />
           <p className="text-[13px] text-ink-2">{state.error}</p>
         </div>

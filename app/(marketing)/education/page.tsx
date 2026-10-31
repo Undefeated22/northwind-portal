@@ -36,9 +36,9 @@ export default function EducationPage() {
               <Link
                 key={a.slug}
                 href={`/education/${a.slug}`}
-                className="group flex gap-4 rounded-[10px] border border-line bg-surface p-5 shadow-e1 hover:border-ink-4 transition-colors"
+                className="group flex gap-4 rounded-card border border-line bg-surface p-5 shadow-e1 hover:border-ink-4 transition-colors"
               >
-                <span className="grid place-items-center size-10 rounded-[10px] bg-accent-soft text-accent shrink-0">
+                <span className="grid place-items-center size-10 rounded-card bg-accent-soft text-accent shrink-0">
                   <Icon className="size-5" aria-hidden />
                 </span>
                 <div>

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { createMockMarketData, MOCK_EPOCH_MS } from "@/lib/providers/market-data";
+import { modelledSymbols, quotableSymbols, quoteEach } from "@/lib/providers/live-market-data";
 
 /**
  * The live market feed.
@@ -67,7 +68,9 @@ export type Tick = {
  * than inventing a second price model, so the streamed price and the charted
  * price can never disagree about what the feed says.
  */
-export async function readTicks(symbols: string[], settings: FeedSettings, nowMs: number): Promise<Tick[]> {
+export async function readTicks(requested: string[], settings: FeedSettings, nowMs: number): Promise<Tick[]> {
+  // A delisted coin awaiting the next sync is skipped, not allowed to fail the frame.
+  const symbols = await quotableSymbols(requested);
   // Advance FROM the mock's own epoch, not from wall-clock milliseconds.
   //
   // The mock clamps a non-crypto instrument to the last open minute when the
@@ -94,7 +97,20 @@ export async function readTicks(symbols: string[], settings: FeedSettings, nowMs
     clock: () => MOCK_EPOCH_MS + minutesFromEpoch * MINUTE,
   });
 
-  const quotes = await provider.getQuotes(symbols);
+  // Symbols with a live venue stream the venue: the shaping above only ever
+  // applies to the generated model. A live fetch failure throws, and the route
+  // closes the stream rather than emitting a stale or invented frame.
+  const isModelled = await modelledSymbols();
+  const live = symbols.filter((s) => !isModelled.has(s));
+  // Per symbol: one venue failing drops its symbols from this frame, it does
+  // not end the stream for everything else.
+  const liveBy = new Map((await quoteEach(live)).map((q) => [q.symbol, q]));
+  const modelled = await provider.getQuotes(symbols.filter((s) => isModelled.has(s)));
+  const modelBy = new Map(modelled.map((q) => [q.symbol, q]));
+  const quotes = symbols.flatMap((s) => {
+    const q = liveBy.get(s) ?? modelBy.get(s);
+    return q ? [q] : [];
+  });
   return quotes.map((q) => ({
     symbol: q.symbol,
     // Strings: a BigInt cannot be serialised into an SSE frame.

@@ -85,7 +85,7 @@ export default async function AdminFundingPage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={Wallet} title="No withdrawals waiting" description="Every payout has been decided." />
           </div>
         )}
@@ -97,7 +97,7 @@ export default async function AdminFundingPage() {
             {leverage.map((l) => <LeverageRow key={l.id} request={l} canDecide={canLeverage} />)}
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={SlidersHorizontal} title="No leverage requests" description="Nothing awaiting a decision." />
           </div>
         )}

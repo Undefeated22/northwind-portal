@@ -5,7 +5,7 @@ import { mockResearchProvider } from "@/lib/providers/research";
 import { ToolPanel } from "../provider-frame";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
-import { formatRelative, formatDateTime } from "@/lib/format";
+import { formatAmount, formatRelative, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 const PRINCIPAL = { userId: "portal" };
@@ -32,7 +32,7 @@ export async function AnalystIdeas({ limit = 8 }: { limit?: number }) {
           const up = idea.direction === "long";
           const Icon = up ? ArrowUpRight : idea.direction === "short" ? ArrowDownRight : Minus;
           return (
-            <article key={idea.id} className="rounded-[8px] border border-line bg-surface p-3.5 flex flex-col gap-2.5">
+            <article key={idea.id} className="rounded-control border border-line bg-surface p-3.5 flex flex-col gap-2.5">
               <header className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-[14px] font-semibold text-ink">{idea.symbol}</h3>
@@ -50,10 +50,12 @@ export async function AnalystIdeas({ limit = 8 }: { limit?: number }) {
               </header>
 
               <dl className="grid grid-cols-3 gap-2 text-[12px]">
-                {[["Entry", idea.entry], ["Target", idea.target], ["Stop", idea.stop]].map(([k, v]) => (
-                  <div key={k as string}>
-                    <dt className="text-ink-3 text-[10.5px]">{k as string}</dt>
-                    <dd className="font-[family-name:var(--font-mono)] tabular-nums text-ink-2">{String(v)}</dd>
+                {/* Prices are Money (integer minor units + scale). String() on one printed
+                    "[object Object]"; the casts that used to sit here hid that from the compiler. */}
+                {([["Entry", idea.entry], ["Target", idea.target], ["Stop", idea.stop]] as const).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-ink-3 text-[10.5px]">{k}</dt>
+                    <dd className="font-[family-name:var(--font-mono)] tabular-nums text-ink-2">{formatAmount(v)}</dd>
                   </div>
                 ))}
               </dl>
@@ -69,7 +71,7 @@ export async function AnalystIdeas({ limit = 8 }: { limit?: number }) {
               </div>
 
               <p className="text-[11px] text-ink-4 leading-snug pt-1.5 border-t border-line">
-                Information, not advice. Simulated research — no position is recommended.
+                Information, not advice. No position is recommended.
               </p>
             </article>
           );

@@ -36,7 +36,7 @@ export function TablePagination({
           <select
             value={query.size}
             onChange={(e) => router.push(`${basePath}?${toSearchParams({ ...query, size: Number(e.target.value), page: 1 })}`)}
-            className="h-7 pl-2 pr-6 rounded-[6px] border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
+            className="h-7 pl-2 pr-6 rounded-control border border-line bg-surface text-[12.5px] text-ink-2 outline-none focus:border-accent"
           >
             {SIZE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
@@ -67,7 +67,7 @@ function PageLink({
   children: React.ReactNode;
 }) {
   const className = cn(
-    "grid place-items-center size-7 rounded-[6px] border border-line transition-colors",
+    "grid place-items-center size-7 rounded-control border border-line transition-colors",
     disabled ? "text-ink-4 opacity-45 pointer-events-none" : "text-ink-2 hover:bg-sunken hover:border-line-2",
   );
   // A disabled control must not be a focusable link.

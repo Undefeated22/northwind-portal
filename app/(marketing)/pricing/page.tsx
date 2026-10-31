@@ -54,7 +54,7 @@ export default function PricingPage() {
             <article
               key={a.name}
               className={cn(
-                "flex flex-col gap-4 rounded-[10px] border bg-surface p-6 shadow-e1",
+                "flex flex-col gap-4 rounded-card border bg-surface p-6 shadow-e1",
                 a.featured ? "border-accent-line ring-1 ring-accent/20" : "border-line",
               )}
             >
@@ -86,7 +86,7 @@ export default function PricingPage() {
         </div>
 
         {/* The honest comparison, rather than steering everyone to the pricier tier. */}
-        <div className="rounded-[10px] border border-line bg-sunken/50 p-5 max-w-[860px]">
+        <div className="rounded-card border border-line bg-sunken/50 p-5 max-w-[860px]">
           <h3 className="text-[15px] font-semibold text-ink">Which is actually cheaper?</h3>
           <p className="text-[13.5px] text-ink-2 leading-relaxed mt-1.5">
             Both costs scale with size, so there is no threshold where one overtakes the other. On a standard
@@ -104,7 +104,7 @@ export default function PricingPage() {
       </Section>
 
       <Section className="bg-surface border-y border-line" title="Funding fees" lede="Crypto rails only. The network fee is the network's, not ours.">
-        <div className="rounded-[10px] border border-line bg-canvas overflow-hidden max-w-[860px]">
+        <div className="rounded-card border border-line bg-canvas overflow-hidden max-w-[860px]">
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] min-w-[560px]">
               <thead>

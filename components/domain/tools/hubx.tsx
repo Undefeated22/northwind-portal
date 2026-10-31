@@ -58,9 +58,9 @@ export async function HubxTool() {
             {live.map((a) => (
               <li
                 key={a.id}
-                className="flex items-center gap-3 rounded-[8px] border border-line bg-surface px-3.5 py-3"
+                className="flex items-center gap-3 rounded-control border border-line bg-surface px-3.5 py-3"
               >
-                <span className="grid place-items-center size-8 rounded-[8px] bg-accent-soft text-accent shrink-0">
+                <span className="grid place-items-center size-8 rounded-control bg-accent-soft text-accent shrink-0">
                   <Link2 className="size-4" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ export async function HubxTool() {
             ))}
           </ul>
 
-          <div className="flex gap-2.5 rounded-[8px] bg-pos-soft px-3 py-2.5 mt-1">
+          <div className="flex gap-2.5 rounded-control bg-pos-soft px-3 py-2.5 mt-1">
             <ShieldCheck className="size-4 text-pos shrink-0 mt-0.5" aria-hidden />
             <p className="text-[12.5px] text-ink-2 leading-relaxed">
               There is deliberately no password field on this screen. The interface that connects a

@@ -59,7 +59,7 @@ export default async function AdminAnalyticsPage() {
       </div>
 
       {orphans.length > 0 && (
-        <div className="flex gap-3 rounded-[10px] bg-neg-soft px-4 py-3">
+        <div className="flex gap-3 rounded-card bg-neg-soft px-4 py-3">
           <TriangleAlert className="size-5 text-neg shrink-0 mt-0.5" aria-hidden />
           <p className="text-[13px] text-ink-2">
             {orphans.length} metric{orphans.length === 1 ? "" : "s"} point at a source that no longer exists:{" "}
@@ -76,7 +76,7 @@ export default async function AdminAnalyticsPage() {
         description="A metric can only read from this list. Configuration never carries a query, a table name or a URL."
       >
         <SourceAudit />
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {SOURCES.map((s) => (
               <li key={s.key} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[12.5px]">
@@ -92,7 +92,7 @@ export default async function AdminAnalyticsPage() {
       </Section>
 
       <Section title={`Metrics (${metrics.length})`} description="Each one caches its own samples and refreshes on its own interval.">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {metrics.map((m) => (
               <MetricRow
@@ -113,7 +113,7 @@ export default async function AdminAnalyticsPage() {
 
       {[...bySurface.entries()].map(([surface, list]) => (
         <Section key={surface} title={SURFACE_LABEL[surface] ?? surface} description={`${list.length} chart${list.length === 1 ? "" : "s"}, in display order`}>
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <ul className="divide-y divide-line">
               {list.map((c, i) => (
                 <ChartRow
@@ -134,7 +134,7 @@ export default async function AdminAnalyticsPage() {
       ))}
 
       {charts.length === 0 && (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 px-6 py-10 text-center">
+        <div className="rounded-card border border-line bg-surface shadow-e1 px-6 py-10 text-center">
           <LineChart className="size-6 text-ink-3 mx-auto" aria-hidden />
           <p className="text-[14px] text-ink mt-2">No charts configured yet.</p>
         </div>

@@ -34,11 +34,11 @@ export default function ContactPage() {
           />
         </div>
 
-        <div className="rounded-[10px] border border-line bg-sunken/50 p-5 max-w-[70ch]">
-          <h2 className="text-[15px] font-semibold text-ink">This is a prototype</h2>
+        <div className="rounded-card border border-line bg-sunken/50 p-5 max-w-[70ch]">
+          <h2 className="text-[15px] font-semibold text-ink">Before you write</h2>
           <p className="text-[13.5px] text-ink-2 leading-relaxed mt-1.5">
-            The address above is not monitored and no support team exists. A contact form here would collect
-            personal details with nowhere to send them, so there deliberately isn&apos;t one.
+            This address is not currently monitored. There is deliberately no contact form: it would collect
+            personal details with no one to answer them.
           </p>
         </div>
       </Section>

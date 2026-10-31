@@ -61,7 +61,7 @@ export function NotificationItem({
 
   const body = (
     <>
-      <span className={cn("grid place-items-center rounded-[8px] shrink-0 mt-0.5", CHANNEL_TONE[n.channel], compact ? "size-7" : "size-8")}>
+      <span className={cn("grid place-items-center rounded-control shrink-0 mt-0.5", CHANNEL_TONE[n.channel], compact ? "size-7" : "size-8")}>
         <Icon className={compact ? "size-3.5" : "size-4"} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ export function NotificationItem({
           onClick={() => act(() => (unread ? markRead(n.id) : markUnread(n.id)))}
           aria-label={unread ? "Mark as read" : "Mark as unread"}
           title={unread ? "Mark as read" : "Mark as unread"}
-          className="self-start shrink-0 grid place-items-center size-7 rounded-[6px] text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-sunken hover:text-ink transition-opacity"
+          className="self-start shrink-0 grid place-items-center size-7 rounded-control text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-sunken hover:text-ink transition-opacity"
         >
           {unread ? <Check className="size-3.5" aria-hidden /> : <Dot className="size-4" aria-hidden />}
         </button>

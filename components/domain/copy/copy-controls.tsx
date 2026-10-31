@@ -63,13 +63,13 @@ export function CopyControls({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface p-4 shadow-e1 min-w-[300px]">
+    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-e1 min-w-[300px]">
       <label htmlFor="copy-account" className="label">Copy onto</label>
       <select
         id="copy-account"
         value={accountId}
         onChange={(e) => setAccountId(e.target.value)}
-        className="h-10 px-3 rounded-[6px] border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
+        className="h-10 px-3 rounded-control border border-line-2 bg-surface text-[13.5px] text-ink outline-none focus:border-accent"
       >
         {accounts.map((a) => (
           <option key={a.id} value={a.id}>{a.nickname} · #{a.number}</option>
@@ -77,7 +77,7 @@ export function CopyControls({
       </select>
 
       {extremeRisk && (
-        <label className="flex items-start gap-2.5 rounded-[8px] bg-neg-soft px-3 py-2.5 cursor-pointer">
+        <label className="flex items-start gap-2.5 rounded-control bg-neg-soft px-3 py-2.5 cursor-pointer">
           <input
             type="checkbox"
             checked={ack}

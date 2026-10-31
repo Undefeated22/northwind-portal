@@ -51,7 +51,7 @@ export default async function AdminCopyPage() {
       </div>
 
       {followersOnRisky > 0 && (
-        <div className="flex gap-3 rounded-[10px] bg-warn-soft px-4 py-3">
+        <div className="flex gap-3 rounded-card bg-warn-soft px-4 py-3">
           <TriangleAlert className="size-5 text-warn shrink-0 mt-0.5" aria-hidden />
           <p className="text-[13px] text-ink-2">
             {followersOnRisky} client subscription{followersOnRisky === 1 ? " is" : "s are"} following a strategy rated
@@ -61,7 +61,7 @@ export default async function AdminCopyPage() {
       )}
 
       <Section title="Strategies">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {providers.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-[12.5px]">

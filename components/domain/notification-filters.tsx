@@ -94,7 +94,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[6px] border text-[12.5px] transition-colors",
+        "inline-flex items-center gap-1.5 h-8 px-2.5 rounded-control border text-[12.5px] transition-colors",
         active
           ? "border-accent-line bg-accent-soft text-accent font-medium"
           : "border-line bg-surface text-ink-2 hover:border-line-2 hover:text-ink",

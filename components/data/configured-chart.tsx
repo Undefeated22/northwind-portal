@@ -24,7 +24,7 @@ export function ConfiguredChart({ chart }: { chart: ChartData }) {
   return (
     <section
       className={cn(
-        "rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden flex flex-col",
+        "rounded-card border border-line bg-surface shadow-e1 overflow-hidden flex flex-col",
         chart.span >= 2 ? "sm:col-span-2" : "col-span-1",
       )}
     >

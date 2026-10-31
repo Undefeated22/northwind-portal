@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { mockMarketDataProvider } from "@/lib/providers/market-data";
+import { liveMarks, MARKABLE_SELECT } from "@/lib/trading/live-marks";
+import { markKey } from "@/lib/trading/mark";
+import { marketData } from "@/lib/providers/live-market-data";
 import { mockResearchProvider } from "@/lib/providers/research";
 
 /**
@@ -112,19 +114,22 @@ const INTERNAL: SourceDef[] = [
       // Live accounts only. Demo capital is a real ledger credit, so an
       // unfiltered sum reported invented money as client equity — the same leak
       // the client dashboard had.
-      const [balance, floating] = await Promise.all([
+      const [balance, open] = await Promise.all([
         db.ledgerEntry.aggregate({
           where: { account: { kind: { not: "DEMO" } } },
           _sum: { amountMinor: true },
         }),
-        db.position.aggregate({
+        db.position.findMany({
           where: { closedAt: null, account: { kind: { not: "DEMO" } } },
-          _sum: { unrealisedPnlMinor: true },
+          select: { ...MARKABLE_SELECT, unrealisedPnlMinor: true, account: { select: { scale: true } } },
         }),
       ]);
+      // Client equity is marked live, like every other equity figure.
+      const marks = await liveMarks(open.map((p) => ({ ...p, accountScale: p.account.scale })));
+      const floating = open.reduce((n, p) => n + (marks.get(markKey(p.id, p.netVolumeMinor)) ?? p.unrealisedPnlMinor), 0n);
       return [{
         at: new Date(),
-        value: (balance._sum.amountMinor ?? 0n) + (floating._sum.unrealisedPnlMinor ?? 0n),
+        value: (balance._sum.amountMinor ?? 0n) + floating,
       }];
     },
   },
@@ -201,7 +206,7 @@ const PLATFORM: SourceDef[] = [
     fetch: async (windowDays) => {
       const to = new Date();
       const from = new Date(to.getTime() - windowDays * DAY);
-      const bars = await mockMarketDataProvider.getCandles("EURUSD", "D1", from, to, { limit: windowDays });
+      const bars = await marketData.getCandles("EURUSD", "D1", from, to, { limit: windowDays });
       return bars.bars.map((b) => ({ at: new Date(b.time), value: b.close, meta: { digits: bars.digits } }));
     },
   },
@@ -214,7 +219,7 @@ const PLATFORM: SourceDef[] = [
     fetch: async (windowDays) => {
       const to = new Date();
       const from = new Date(to.getTime() - windowDays * DAY);
-      const bars = await mockMarketDataProvider.getCandles("XAUUSD", "D1", from, to, { limit: windowDays });
+      const bars = await marketData.getCandles("XAUUSD", "D1", from, to, { limit: windowDays });
       return bars.bars.map((b) => ({ at: new Date(b.time), value: b.close, meta: { digits: bars.digits } }));
     },
   },
@@ -225,7 +230,7 @@ const PLATFORM: SourceDef[] = [
     unit: "COUNT",
     series: false,
     fetch: async () => {
-      const quotes = await mockMarketDataProvider.getQuotes(["EURUSD", "GBPUSD", "USDJPY"]);
+      const quotes = await marketData.getQuotes(["EURUSD", "GBPUSD", "USDJPY"]);
       const at = new Date();
       return quotes.map((q) => ({ at, value: BigInt(q.spreadPoints), bucket: q.symbol }));
     },

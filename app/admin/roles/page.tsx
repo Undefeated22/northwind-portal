@@ -53,7 +53,7 @@ export default async function AdminRolesPage() {
       </div>
 
       <Section title={`Staff (${staff.length})`}>
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {staff.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-[13px]">
@@ -81,7 +81,7 @@ export default async function AdminRolesPage() {
       </Section>
 
       <Section title="Permission matrix" description="What each role can do. ADMIN holds everything.">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
               <thead>
@@ -126,7 +126,7 @@ export default async function AdminRolesPage() {
         </div>
       </Section>
 
-      <div className="flex gap-3 rounded-[10px] border border-line bg-surface px-4 py-3 shadow-e1">
+      <div className="flex gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-e1">
         <ShieldCheck className="size-4 text-accent shrink-0 mt-0.5" aria-hidden />
         <p className="text-[12.5px] text-ink-2 leading-relaxed">
           No single role can approve a large withdrawal twice — the second approval must come from a different

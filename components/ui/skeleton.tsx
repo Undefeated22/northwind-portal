@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-[6px] bg-sunken", className)} aria-hidden />;
+  return <div className={cn("animate-pulse rounded-control bg-sunken", className)} aria-hidden />;
 }
 
 /** Table skeleton at the real column count and row height — never a spinner. */

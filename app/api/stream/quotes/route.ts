@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { getFeedSettings, readTicks, FEED_LIMITS } from "@/lib/market/feed";
+import { maybeRunEngine } from "@/lib/trading/engine-run";
 
 /**
  * Server-Sent Events for the live chart.
@@ -63,6 +64,10 @@ export async function GET(request: Request) {
       send("ticks", await readTicks(symbols, settings, Date.now()));
 
       timer = setInterval(async () => {
+        // While anyone watches prices, the order engine runs alongside the
+        // feed (throttled per instance). Never awaited: a slow pass must not
+        // delay the tick, and its failure must not end the stream.
+        maybeRunEngine()?.catch(() => {});
         try {
           send("ticks", await readTicks(symbols, settings, Date.now()));
         } catch {

@@ -3,7 +3,7 @@ import { Providers } from "./providers";
 
 // Self-hosted — no third-party request per pageview, and no font CDN
 // learning every client's IP. Latin subsets only.
-import "@fontsource-variable/archivo/wght.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
@@ -15,7 +15,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: `${BRAND.name} — ${BRAND.tagline}`, template: `%s · ${BRAND.short}` },
-  description: "Prototype trading client portal. Simulated data only.",
+  description: "Northwind Markets client portal.",
+  // See app/robots.ts — the meta tag covers crawlers that ignore robots.txt.
+  ...(process.env.NOINDEX === "1" && { robots: { index: false, follow: false } }),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

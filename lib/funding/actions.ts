@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { marksForAccounts } from "@/lib/trading/live-marks";
+import { floatingFromMarks } from "@/lib/trading/mark";
 import { requireFundingEligible, GateError } from "@/lib/auth/dal";
 import { verifyStepUp } from "@/lib/auth/step-up";
 import { assetById } from "@/lib/demo/funding";
@@ -64,6 +66,8 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
   const amountMinor = BigInt(data.amountMinor);
+  // Marked before the transaction; applied inside it (see floatingFromMarks).
+  const marks = await marksForAccounts([data.accountId]);
 
   try {
     const result = await db.$transaction(async (tx) => {
@@ -74,7 +78,7 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
         select: {
           id: true, number: true, nickname: true, currency: true, scale: true, kind: true,
           ledgerEntries: { select: { amountMinor: true } },
-          positions: { where: { closedAt: null }, select: { marginMinor: true, unrealisedPnlMinor: true } },
+          positions: { where: { closedAt: null }, select: { id: true, netVolumeMinor: true, marginMinor: true } },
         },
       });
       if (!account) throw new Error("NO_ACCOUNT");
@@ -87,7 +91,11 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
       }
 
       const balance = account.ledgerEntries.reduce((n, e) => n + e.amountMinor, 0n);
-      const floating = account.positions.reduce((n, p) => n + p.unrealisedPnlMinor, 0n);
+      // Live: an unrealised loss must reduce what can leave the account. A
+      // position without a live mark refuses the payout rather than counting
+      // that loss as zero.
+      const floating = floatingFromMarks(account.positions, marks);
+      if (floating === null) throw new Error("MARKS:Live prices for your open positions are unavailable right now, so free margin cannot be confirmed. Nothing was changed — try again in a moment.");
       const usedMargin = account.positions.reduce((n, p) => n + p.marginMinor, 0n);
       const freeMargin = balance + floating - usedMargin;
 
@@ -168,6 +176,7 @@ export async function submitWithdrawal(raw: unknown): Promise<WithdrawResult> {
     const message = e instanceof Error ? e.message : "";
     if (message === "NO_ACCOUNT") return { ok: false, error: "That account is not yours." };
     if (message.startsWith("QUOTE:")) return { ok: false, error: message.slice(6) };
+    if (message.startsWith("MARKS:")) return { ok: false, error: message.slice(6) };
     if (message.startsWith("DEMO:")) return { ok: false, error: message.slice(5) };
     return { ok: false, error: "The withdrawal could not be submitted. Nothing was debited." };
   }

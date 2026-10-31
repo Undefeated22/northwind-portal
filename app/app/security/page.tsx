@@ -78,11 +78,11 @@ export default async function SecurityPage() {
       {/* Two-factor is the single biggest lever, so it leads. */}
       <Section title="Two-factor authentication">
         <div className={cn(
-          "rounded-[10px] border shadow-e1 p-4 flex items-start gap-3",
+          "rounded-card border shadow-e1 p-4 flex items-start gap-3",
           active.length ? "border-line bg-surface" : "border-transparent bg-warn-soft",
         )}>
           <span className={cn(
-            "grid place-items-center size-9 rounded-[9px] shrink-0",
+            "grid place-items-center size-9 rounded-control shrink-0",
             active.length ? "bg-pos-soft text-pos" : "bg-warn/15 text-warn",
           )}>
             {active.length ? <ShieldCheck className="size-4.5" aria-hidden /> : <TriangleAlert className="size-4.5" aria-hidden />}
@@ -108,7 +108,7 @@ export default async function SecurityPage() {
         description="Signing out elsewhere ends every session except this one."
         actions={<RevokeOthersButton count={sessions.filter((s) => s.id !== session.id).length} />}
       >
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <ul className="divide-y divide-line">
             {sessions.map((s) => (
               <li key={s.id} className="flex items-start gap-3 px-4 py-3">
@@ -131,7 +131,7 @@ export default async function SecurityPage() {
 
       <Section title="Trusted devices">
         {devices.length ? (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <ul className="divide-y divide-line">
               {devices.map((d) => (
                 <li key={d.id} className="flex items-center gap-3 px-4 py-3">
@@ -146,7 +146,7 @@ export default async function SecurityPage() {
             </ul>
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={Monitor} title="No trusted devices" description="Marking a device as trusted skips the second factor on it for 30 days." />
           </div>
         )}
@@ -155,7 +155,7 @@ export default async function SecurityPage() {
       {/* Consent is a security concern, so it lives here rather than in settings. */}
       <Section title="Connected services" description="Withdrawing consent stops the service loading immediately.">
         {consents.length ? (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             <ul className="divide-y divide-line">
               {dedupeLatest(consents).map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -178,14 +178,14 @@ export default async function SecurityPage() {
             </ul>
           </div>
         ) : (
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+          <div className="rounded-card border border-line bg-surface shadow-e1">
             <EmptyState icon={Puzzle} title="No services authorised" description="Third-party tools you agree to appear here." />
           </div>
         )}
       </Section>
 
       <Section title="Security activity" description="Append-only. These records are never edited or removed.">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {events.length ? (
             <ul className="divide-y divide-line">
               {events.map((e) => (

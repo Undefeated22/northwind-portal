@@ -13,14 +13,14 @@ export function MarketingNav({ items }: { items: readonly { label: string; href:
 
   return (
     <>
-      <nav aria-label="Main" className="hidden md:flex items-center gap-1">
+      <nav aria-label="Main" className="hidden lg:flex items-center gap-1">
         {items.map((i) => (
           <Link
             key={i.href}
             href={i.href}
             aria-current={active(i.href) ? "page" : undefined}
             className={cn(
-              "px-3 h-9 inline-flex items-center rounded-[6px] text-[13.5px] transition-colors",
+              "px-3 h-9 inline-flex items-center rounded-control text-[13.5px] transition-colors",
               active(i.href) ? "text-ink font-medium bg-sunken" : "text-ink-2 hover:text-ink hover:bg-sunken",
             )}
           >
@@ -34,7 +34,7 @@ export function MarketingNav({ items }: { items: readonly { label: string; href:
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={open ? "Close menu" : "Open menu"}
-        className="md:hidden ml-auto grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken"
+        className="lg:hidden order-last grid place-items-center size-9 rounded-control text-ink-2 hover:bg-sunken"
       >
         {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
       </button>
@@ -42,7 +42,7 @@ export function MarketingNav({ items }: { items: readonly { label: string; href:
       {open && (
         <nav
           aria-label="Main"
-          className="md:hidden absolute left-0 right-0 top-16 border-b border-line bg-canvas px-5 py-3 flex flex-col gap-0.5 shadow-e2"
+          className="lg:hidden absolute left-0 right-0 top-16 border-b border-line bg-canvas px-5 py-3 flex flex-col gap-0.5 shadow-e2"
         >
           {items.map((i) => (
             <Link
@@ -50,14 +50,14 @@ export function MarketingNav({ items }: { items: readonly { label: string; href:
               href={i.href}
               onClick={() => setOpen(false)}
               className={cn(
-                "h-10 px-3 inline-flex items-center rounded-[6px] text-[14px]",
+                "h-10 px-3 inline-flex items-center rounded-control text-[14px]",
                 active(i.href) ? "text-accent font-medium bg-accent-soft" : "text-ink-2",
               )}
             >
               {i.label}
             </Link>
           ))}
-          <Link href="/sign-in" onClick={() => setOpen(false)} className="h-10 px-3 inline-flex items-center rounded-[6px] text-[14px] text-ink-2">
+          <Link href="/sign-in" onClick={() => setOpen(false)} className="h-10 px-3 inline-flex items-center rounded-control text-[14px] text-ink-2">
             Sign in
           </Link>
         </nav>

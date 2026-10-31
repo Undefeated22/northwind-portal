@@ -60,7 +60,7 @@ export function TwoFactorSetup({ enrolled }: { enrolled: boolean }) {
     });
 
   const field =
-    "h-11 w-full max-w-[220px] px-3 rounded-[6px] border border-line-2 bg-surface text-[16px] text-ink " +
+    "h-11 w-full max-w-[220px] px-3 rounded-control border border-line-2 bg-surface text-[16px] text-ink " +
     "outline-none font-[family-name:var(--font-mono)] tracking-[0.3em] placeholder:tracking-normal focus:border-accent";
 
   if (codes && step === "done") {
@@ -69,7 +69,7 @@ export function TwoFactorSetup({ enrolled }: { enrolled: boolean }) {
         <p className="flex items-center gap-2 text-[13.5px] text-pos">
           <Check className="size-4" aria-hidden /> Two-factor is on.
         </p>
-        <div className="rounded-[8px] border border-warn/40 bg-warn-soft p-4">
+        <div className="rounded-control border border-warn/40 bg-warn-soft p-4">
           <p className="text-[13px] font-semibold text-ink">Save these recovery codes now</p>
           <p className="text-[12.5px] text-ink-2 mt-0.5 leading-relaxed">
             Each works once, if you lose your phone. They are shown here and nowhere else — we store
@@ -131,7 +131,7 @@ export function TwoFactorSetup({ enrolled }: { enrolled: boolean }) {
         <p className="text-[13px] text-ink-2 leading-relaxed">
           Add this key to an authenticator app, then enter the code it shows.
         </p>
-        <div className="rounded-[8px] border border-line bg-sunken px-3 py-2.5">
+        <div className="rounded-control border border-line bg-sunken px-3 py-2.5">
           <p className="label mb-1">Setup key</p>
           <code className="block text-[14px] font-[family-name:var(--font-mono)] text-ink break-all tracking-[0.08em]">
             {secret}

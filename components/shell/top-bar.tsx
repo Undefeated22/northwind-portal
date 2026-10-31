@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Search, Globe, Sun, Moon, LogOut, User, ShieldCheck, FileText, Settings, Gem, Menu as MenuIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { BrandMark } from "./brand-mark";
+import { BrandTile } from "./brand-mark";
 import { BRAND } from "@/config/brand";
 import { useUser } from "@/lib/auth/user-context";
 import { signOut } from "@/app/(auth)/actions";
@@ -32,14 +32,14 @@ export function TopBar({
         type="button"
         onClick={onOpenMobileNav}
         aria-label="Open navigation"
-        className="lg:hidden grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken"
+        className="lg:hidden grid place-items-center size-9 rounded-control text-ink-2 hover:bg-sunken"
       >
         <MenuIcon className="size-[18px]" aria-hidden />
       </button>
 
       <Link href="/app" className="flex items-center gap-2.5 pr-2 group">
-        <BrandMark className="size-[22px] text-accent" />
-        <span className="hidden sm:flex flex-col leading-none">
+        <BrandTile size="sm" />
+        <span className="hidden sm:flex flex-col leading-none gap-0.5">
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink font-[family-name:var(--font-display)]">
             {BRAND.short}
           </span>
@@ -51,7 +51,7 @@ export function TopBar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className="ml-2 hidden md:flex items-center gap-2 h-9 w-full max-w-[380px] px-3 rounded-[6px]
+        className="ml-2 hidden md:flex items-center gap-2 h-9 w-full max-w-[380px] px-3 rounded-control
                    border border-line bg-sunken text-ink-4 hover:border-line-2 hover:text-ink-3
                    transition-colors duration-[120ms] text-left"
       >
@@ -65,14 +65,14 @@ export function TopBar({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search"
-          className="md:hidden grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken"
+          className="md:hidden grid place-items-center size-9 rounded-control text-ink-2 hover:bg-sunken"
         >
           <Search className="size-[18px]" aria-hidden />
         </button>
 
         <Link
           href="/app/rewards"
-          className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-[6px] text-ink-2 hover:bg-sunken transition-colors"
+          className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-control text-ink-2 hover:bg-sunken transition-colors"
           title="Reward points"
         >
           <Gem className="size-4 text-accent" aria-hidden />
@@ -86,7 +86,7 @@ export function TopBar({
           type="button"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           aria-label="Toggle theme"
-          className="grid place-items-center size-9 rounded-[6px] text-ink-2 hover:bg-sunken transition-colors"
+          className="grid place-items-center size-9 rounded-control text-ink-2 hover:bg-sunken transition-colors"
         >
           {/* CSS decides which icon shows, so there is no hydration mismatch to
               guard against and no mounted flag to track. */}
@@ -98,7 +98,7 @@ export function TopBar({
           <MenuTrigger asChild>
             <button
               type="button"
-              className="ml-1 flex items-center gap-2 h-9 pl-1 pr-2 rounded-[6px] hover:bg-sunken transition-colors outline-none"
+              className="ml-1 flex items-center gap-2 h-9 pl-1 pr-2 rounded-control hover:bg-sunken transition-colors outline-none"
               aria-label="Account menu"
             >
               <span className="grid place-items-center size-7 rounded-full bg-accent-soft text-accent text-[11px] font-semibold">

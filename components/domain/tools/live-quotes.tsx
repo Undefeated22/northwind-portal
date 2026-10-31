@@ -72,8 +72,11 @@ export function LiveQuotes({ initial }: { initial: Tick[] }) {
       <div className="px-3 pt-2">
         <StreamStatus status={status} at={ticks[0]?.at} />
       </div>
+      {/* The catalogue runs to hundreds of coins: the list scrolls inside the
+          panel, with its header pinned, rather than stretching the page. */}
+      <div className="max-h-[560px] overflow-y-auto">
       <table className="w-full text-[12.5px]">
-        <thead>
+        <thead className="sticky top-0 z-10 bg-surface">
           <tr className="border-b border-line">
             <th className="text-left label !text-[9.5px] px-3 py-1.5">Symbol</th>
             <th className="text-right label !text-[9.5px] px-2 py-1.5">Bid</th>
@@ -94,6 +97,7 @@ export function LiveQuotes({ initial }: { initial: Tick[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

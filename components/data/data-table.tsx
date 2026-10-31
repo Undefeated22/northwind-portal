@@ -51,7 +51,7 @@ export function DataTable<Row>({
 
   if (!rows.length) {
     return (
-      <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+      <div className="bg-surface border border-line rounded-card shadow-e1">
         {/* "No matches" and "no records at all" are different problems with
             different fixes. The reference collapsed both into "No Data". */}
         {narrowed && unfilteredTotal > 0 ? (
@@ -72,7 +72,7 @@ export function DataTable<Row>({
   return (
     <div className="flex flex-col gap-3">
       {/* ── desktop: a real table ─────────────────────────────────────── */}
-      <div className="hidden md:block bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+      <div className="hidden md:block bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[13px]">
             <thead>
@@ -164,7 +164,7 @@ export function DataTable<Row>({
             .filter((c) => c !== title && c !== subtitle && c !== headline);
 
           return (
-            <li key={rowKey(row)} className="bg-surface border border-line rounded-[10px] shadow-e1 p-3.5 flex flex-col gap-2.5">
+            <li key={rowKey(row)} className="bg-surface border border-line rounded-card shadow-e1 p-3.5 flex flex-col gap-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[13.5px] font-medium text-ink truncate">
@@ -201,7 +201,7 @@ export function DataTable<Row>({
 /** Skeleton at the real column count and row height, not a spinner. */
 export function DataTableSkeleton({ columns }: { columns: number }) {
   return (
-    <div className="bg-surface border border-line rounded-[10px] shadow-e1 overflow-hidden">
+    <div className="bg-surface border border-line rounded-card shadow-e1 overflow-hidden">
       <div className="h-10 bg-sunken border-b border-line" />
       <TableSkeleton rows={8} cols={columns} />
     </div>

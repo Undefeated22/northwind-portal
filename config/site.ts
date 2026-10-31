@@ -16,8 +16,8 @@ export const SITE = {
   /** Shown in the footer of every public page, and never softened. */
   riskWarning:
     "Trading leveraged products carries a high level of risk and can result in losses that exceed your deposit. It is not suitable for everyone. Make sure you understand the risks and seek independent advice if necessary.",
-  prototypeNotice:
-    "This is a design prototype. It is not a live brokerage, holds no client funds, and is not authorised by any financial regulator.",
+  disclosure:
+    "Northwind Markets is not authorised by any financial regulator, does not accept deposits and does not hold client funds. Prices are indicative and not executable; account figures are illustrative.",
 } as const;
 
 export const NAV = [

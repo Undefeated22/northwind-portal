@@ -32,7 +32,7 @@ function RailLink({
       aria-current={active ? "page" : undefined}
       title={collapsed ? item.label : undefined}
       className={cn(
-        "group/link relative flex items-center gap-2.5 rounded-[6px] text-[13.5px] outline-none",
+        "group/link relative flex items-center gap-2.5 rounded-control text-[13.5px] outline-none",
         "transition-colors duration-[120ms] ease-[var(--ease-helix)]",
         collapsed ? "justify-center h-9 w-9 mx-auto" : "h-8 px-2.5",
         active
@@ -40,14 +40,17 @@ function RailLink({
           : "text-ink-2 hover:bg-sunken hover:text-ink",
       )}
     >
-      {/* the active marker is a solid bar, not a glow */}
+      {/* the active marker is a solid bar plus weight, not colour alone */}
       {active && !collapsed && (
         <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[2.5px] rounded-r-full bg-accent" aria-hidden />
       )}
       <Icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-ink-3 group-hover/link:text-ink-2")} strokeWidth={1.9} aria-hidden />
       {!collapsed && <span className="truncate">{item.label}</span>}
       {!collapsed && badge ? (
-        <span className="ml-auto min-w-4 h-4 px-1 grid place-items-center rounded-full bg-accent text-accent-fg text-[10px] font-semibold font-[family-name:var(--font-mono)]">
+        <span className={cn(
+          "ml-auto min-w-4 h-4 px-1 grid place-items-center rounded-full text-[10px] font-semibold font-[family-name:var(--font-mono)]",
+          "bg-accent text-accent-fg",
+        )}>
           {badge > 99 ? "99+" : badge}
         </span>
       ) : null}
@@ -58,7 +61,7 @@ function RailLink({
       {collapsed && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute left-full ml-2 z-50 whitespace-nowrap rounded-[6px] border border-line
+          className="pointer-events-none absolute left-full ml-2 z-50 whitespace-nowrap rounded-control border border-line
                      bg-raised px-2 py-1 text-[12px] text-ink shadow-e2 opacity-0 translate-x-[-4px]
                      transition-[opacity,transform] duration-[120ms] group-hover/link:opacity-100
                      group-hover/link:translate-x-0 group-focus-visible/link:opacity-100"
@@ -118,7 +121,7 @@ export function SideRail({
                   onClick={() => setOpen((p) => ({ ...p, [group.id]: !p[group.id] }))}
                   aria-expanded={isOpen}
                   className={cn(
-                    "w-full flex items-center gap-2 h-7 px-2.5 rounded-[6px] text-left outline-none",
+                    "w-full flex items-center gap-2 h-7 px-2.5 rounded-control text-left outline-none",
                     "label !text-[10px] transition-colors duration-[120ms]",
                     groupActive ? "!text-ink-2" : "hover:!text-ink-2",
                   )}
@@ -162,7 +165,7 @@ export function SideRail({
           onClick={onToggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn(
-            "flex items-center gap-2.5 rounded-[6px] text-[12.5px] text-ink-3 outline-none",
+            "flex items-center gap-2.5 rounded-control text-[12.5px] text-ink-3 outline-none",
             "hover:bg-sunken hover:text-ink transition-colors duration-[120ms]",
             collapsed ? "justify-center h-9 w-9 mx-auto" : "h-8 px-2.5 w-full",
           )}

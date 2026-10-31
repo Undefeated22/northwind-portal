@@ -55,7 +55,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/app/cop
           ))}
         </div>
       ) : (
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+        <div className="bg-surface border border-line rounded-card shadow-e1">
           <EmptyState
             variant="filtered"
             icon={Compass}
@@ -67,7 +67,7 @@ export default async function DiscoverPage({ searchParams }: PageProps<"/app/cop
       )}
 
       <p className="text-[12px] text-ink-3 max-w-[80ch]">
-        Simulated performance. Past results do not predict future returns, and copying a strategy puts your
+        Performance shown is illustrative. Past results do not predict future returns, and copying a strategy puts your
         own capital at risk. Nothing here is advice or a recommendation.
       </p>
     </div>

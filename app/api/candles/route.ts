@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
-import { mockMarketDataProvider } from "@/lib/providers/market-data";
+import { marketData } from "@/lib/providers/live-market-data";
+import { currentMinute } from "@/lib/market/clock";
 import { getFeedSettings, FEED_LIMITS } from "@/lib/market/feed";
 
 /**
@@ -49,11 +50,11 @@ export async function GET(request: Request) {
   // candles and draws nothing.
   const MINUTES: Record<string, number> = { M5: 5, M15: 15, H1: 60, H4: 240, D1: 1440 };
   const spanMs = bars * (MINUTES[timeframe] ?? 60) * 60_000;
-  const to = new Date(Date.UTC(2026, 7, 27, 9, 0, 0));
+  const to = currentMinute();
   const from = new Date(to.getTime() - spanMs);
 
   try {
-    const candles = await mockMarketDataProvider.getCandles(
+    const candles = await marketData.getCandles(
       instrument.symbol, timeframe as never, from, to, { limit: bars },
     );
     return NextResponse.json({

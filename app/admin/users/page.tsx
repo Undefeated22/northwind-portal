@@ -46,12 +46,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           type="search" name="q" defaultValue={q}
           placeholder="Search by name or email"
           aria-label="Search clients"
-          className="h-[var(--control-h)] px-3 rounded-[6px] border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent w-full max-w-[340px]"
+          className="h-[var(--control-h)] px-3 rounded-control border border-line bg-surface text-[13.5px] text-ink outline-none placeholder:text-ink-4 focus:border-accent w-full max-w-[340px]"
         />
       </form>
 
       {users.length ? (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-[13px]">
               <thead>
@@ -107,7 +107,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           </div>
         </div>
       ) : (
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1">
+        <div className="rounded-card border border-line bg-surface shadow-e1">
           <EmptyState variant={q ? "filtered" : "empty"} icon={Users}
             title={q ? "No clients match" : "No clients yet"}
             description={q ? "Try a different name or email." : "Registered clients appear here."} />

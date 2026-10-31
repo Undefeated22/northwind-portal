@@ -1,15 +1,18 @@
 import { CandlestickChart } from "lucide-react";
-import { mockMarketDataProvider } from "@/lib/providers/market-data";
+import { marketData, quotableSymbols, quoteEach } from "@/lib/providers/live-market-data";
+import { currentMinute } from "@/lib/market/clock";
 import { db } from "@/lib/db";
 import { getPortfolio, requireUser } from "@/lib/auth/dal";
 import { ToolPanel } from "../provider-frame";
 import { OrderTicket, type TicketInstrument, type TicketAccount } from "./order-ticket";
+import { WorkingOrders } from "./working-orders";
+import { lots } from "@/lib/trading/margin";
+import { priceText } from "@/lib/trading/execute";
 import { ChartStudies } from "./chart-studies";
 import { LiveQuotes } from "./live-quotes";
 import { LiveChart } from "./live-chart";
 import { sma, ema, levelPosition } from "@/lib/trading/studies";
 import { getFeedSettings } from "@/lib/market/feed";
-import { Badge } from "@/components/ui/badge";
 import { formatAmount } from "@/lib/format";
 
 /**
@@ -51,7 +54,11 @@ export async function WebTraderTool() {
   const user = await requireUser();
   const feed = await getFeedSettings();
   const [quotes, portfolio] = await Promise.all([
-    mockMarketDataProvider.getQuotes(watchOrder(tradable.map((i) => i.symbol))),
+    // A coin delisted since the last catalogue sync is left out of the watch
+    // list rather than failing the whole screen.
+    // Quoted one by one, so a single venue failing leaves its symbols out of
+    // the watch list instead of failing the whole screen.
+    quotableSymbols(watchOrder(tradable.map((i) => i.symbol))).then(quoteEach),
     getPortfolio(),
   ]);
 
@@ -70,18 +77,31 @@ export async function WebTraderTool() {
   // Timeframe and bar count come from the back office. The span has to scale
   // with the timeframe, or a D1 chart over one week draws five candles.
   const TF_MINUTES: Record<string, number> = { M5: 5, M15: 15, H1: 60, H4: 240, D1: 1440 };
-  const chartTo = new Date(Date.UTC(2026, 7, 27, 9, 0, 0));
+  // Live symbols are charted up to now; the window ends at the current minute.
+  const chartTo = currentMinute();
   const chartFrom = new Date(
     chartTo.getTime() - feed.bars * (TF_MINUTES[feed.timeframe] ?? 60) * 60_000,
   );
-  const candles = await mockMarketDataProvider.getCandles(
-    primary.symbol,
-    feed.timeframe as never,
-    chartFrom,
-    chartTo,
-    { limit: feed.bars },
-  );
+  // The first chart load is a convenience, not a dependency: if its venue does
+  // not answer, the page still renders and the chart fetches its own bars
+  // through /api/candles, which reports the failure instead of drawing a quiet
+  // market.
+  const candles = await marketData
+    .getCandles(primary.symbol, feed.timeframe as never, chartFrom, chartTo, { limit: feed.bars })
+    .catch(() => ({ digits: primary.bid.scale ?? 5, bars: [] as never[] }));
   const account = portfolio.accounts[0];
+
+  // Resting orders across the client's accounts, cancellable from the panel.
+  const working = await db.order.findMany({
+    where: { status: "WORKING", account: { userId: user.id } },
+    orderBy: { placedAt: "desc" },
+    take: 50,
+    select: {
+      id: true, side: true, type: true, requestedVolumeMinor: true, limitPriceMinor: true, stopPriceMinor: true,
+      instrument: { select: { symbol: true, priceScale: true, volumeScale: true } },
+      account: { select: { number: true } },
+    },
+  });
 
   // Overlays this client saved for the charted instrument, and nobody else's.
   const chartedInstrument = tradable.find((i) => i.symbol === primary.symbol);
@@ -101,10 +121,6 @@ export async function WebTraderTool() {
       })
     : [];
 
-  const priceText = (minor: bigint, scale: number) => {
-    const d = 10n ** BigInt(scale);
-    return `${minor / d}.${(minor % d).toString().padStart(scale, "0")}`;
-  };
   const studies = studyRows.map((r) => ({
     id: r.id,
     kind: r.kind as "SMA" | "EMA" | "LEVEL",
@@ -127,7 +143,10 @@ export async function WebTraderTool() {
   // crosses into a client component, and the ticket re-does the margin
   // arithmetic in integers on the far side.
   const tradableQuotes = new Map(quotes.map((q) => [q.symbol, q]));
-  const ticketInstruments: TicketInstrument[] = tradable
+  // The ticket opens on the charted instrument, not on whatever sorts first —
+  // with the full crypto catalogue that was an obscure token.
+  const ticketInstruments: TicketInstrument[] = [...tradable]
+    .sort((a, b) => Number(b.symbol === primary.symbol) - Number(a.symbol === primary.symbol))
     .filter((i) => tradableQuotes.has(i.symbol))
     .map((i) => {
       const q = tradableQuotes.get(i.symbol)!;
@@ -160,7 +179,7 @@ export async function WebTraderTool() {
   return (
     <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)_260px]">
       {/* ── market watch ─────────────────────────────────────────────── */}
-      <ToolPanel title="Market watch" action={<Badge tone="demo">Simulated feed</Badge>}>
+      <ToolPanel title="Market watch">
         <LiveQuotes
           initial={quotes.map((q) => ({
             symbol: q.symbol,
@@ -174,7 +193,7 @@ export async function WebTraderTool() {
       </ToolPanel>
 
       {/* ── chart ────────────────────────────────────────────────────── */}
-      <ToolPanel title="Chart" action={<Badge tone="demo">Simulated feed</Badge>}>
+      <ToolPanel title="Chart">
         <LiveChart
           symbols={tradable.map((i) => i.symbol)}
           initialSymbol={primary.symbol}
@@ -206,6 +225,20 @@ export async function WebTraderTool() {
       <div className="flex flex-col gap-3">
         <ToolPanel title="Order ticket">
           <OrderTicket instruments={ticketInstruments} accounts={ticketAccounts} />
+        </ToolPanel>
+
+        <ToolPanel title="Working orders">
+          <WorkingOrders
+            orders={working.map((o) => ({
+              id: o.id,
+              symbol: o.instrument.symbol,
+              side: o.side,
+              type: o.type,
+              lotsText: lots(o.requestedVolumeMinor, o.instrument.volumeScale),
+              levelText: priceText(o.limitPriceMinor ?? o.stopPriceMinor ?? 0n, o.instrument.priceScale),
+              accountNumber: o.account.number,
+            }))}
+          />
         </ToolPanel>
 
         <ToolPanel title="Account">

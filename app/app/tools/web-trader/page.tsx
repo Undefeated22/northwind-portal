@@ -9,7 +9,7 @@ export default function Page() {
     <ProviderFrame
       integrationKey="web-trader"
       title="Web Trader"
-      description="Market watch, chart and order entry, running against the simulated broker."
+      description="Market watch, chart and order entry."
     >
       <WebTraderTool />
     </ProviderFrame>

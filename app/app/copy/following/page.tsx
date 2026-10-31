@@ -40,7 +40,7 @@ export default async function FollowingPage() {
           {following.map((f) => {
             const band = riskBand(f.riskScore);
             return (
-              <li key={f.id} className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <li key={f.id} className="rounded-card border border-line bg-surface shadow-e1 p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <div className="min-w-[180px] flex-1">
                   <Link href={`/app/copy/${f.slug}`} className="text-[14.5px] font-semibold text-ink hover:text-accent">
                     {f.displayName}
@@ -70,7 +70,7 @@ export default async function FollowingPage() {
           })}
         </ul>
       ) : (
-        <div className="bg-surface border border-line rounded-[10px] shadow-e1">
+        <div className="bg-surface border border-line rounded-card shadow-e1">
           <EmptyState
             icon={UserCheck}
             title="You're not copying any strategies"

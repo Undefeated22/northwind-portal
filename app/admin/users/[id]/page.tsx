@@ -105,7 +105,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Profile">
-          <dl className="rounded-[10px] border border-line bg-surface shadow-e1 p-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+          <dl className="rounded-card border border-line bg-surface shadow-e1 p-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
             {[
               ["Legal name", [u.profile?.givenName, u.profile?.familyName].filter(Boolean).join(" ") || "—"],
               ["Date of birth", u.profile?.dateOfBirth ? u.profile.dateOfBirth.toISOString().slice(0, 10) : "—"],
@@ -123,7 +123,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
         </Section>
 
         <Section title="Verification history">
-          <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+          <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
             {u.kycCases.length ? (
               <ul className="divide-y divide-line">
                 {u.kycCases.map((c) => (
@@ -145,7 +145,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       </div>
 
       <Section title="Trading accounts">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {u.tradingAccounts.length ? (
             <ul className="divide-y divide-line">
               {u.tradingAccounts.map((a) => (
@@ -181,7 +181,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/users/
       )}
 
       <Section title="Recent security activity">
-        <div className="rounded-[10px] border border-line bg-surface shadow-e1 overflow-hidden">
+        <div className="rounded-card border border-line bg-surface shadow-e1 overflow-hidden">
           {u.securityEvents.length ? (
             <ul className="divide-y divide-line">
               {u.securityEvents.map((e) => (
